@@ -7,6 +7,26 @@ LOCALES_INPUT="${3:-en-US}"
 BUNDLE_ID="com.orehruoy.visualtimer"
 ALL_LOCALES="en,es-ES,es-419,de,fr,it,ja,ko,pt-BR,nl,zh-Hant"
 
+log() {
+  echo "[$(date -u +%H:%M:%S)] $*"
+}
+
+run_timeout() {
+  local secs="$1"
+  shift
+  perl -e '
+    my $t = shift @ARGV;
+    $SIG{ALRM} = sub { kill "TERM", $pid if $pid; sleep 1; kill "KILL", $pid if $pid; exit 124; };
+    alarm $t;
+    $pid = fork();
+    die "fork failed: $!" unless defined $pid;
+    if ($pid == 0) { exec @ARGV; die "exec failed: $!"; }
+    waitpid($pid, 0);
+    alarm 0;
+    exit($? >> 8);
+  ' "$secs" "$@"
+}
+
 if [ "$LOCALES_INPUT" = "all" ] || [ "$LOCALES_INPUT" = "ALL" ]; then
   LOCALES_CSV="$ALL_LOCALES"
 else
@@ -15,7 +35,7 @@ fi
 
 mkdir -p "$OUT_DIR"
 
-# Pick best available iPhone (6.9" Pro Max preferred) and iPad (13-inch preferred)
+log "Listing available iOS simulators..."
 DEVICE_LINES="$(python3 - <<'PY'
 import json, subprocess, sys
 
@@ -86,15 +106,22 @@ done
 
 while IFS='|' read -r SLUG UDID NAME OS_VER; do
   [ -z "$UDID" ] && continue
-  echo "=== Booting $NAME ($OS_VER) [$UDID] ==="
+  log "=== Booting $NAME ($OS_VER) [$UDID] ==="
   echo "- $SLUG: $NAME ($OS_VER) [$UDID]" >> "$SUMMARY_FILE"
 
-  xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
-  xcrun simctl bootstatus "$UDID" -b
+  run_timeout 60 xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
 
-  xcrun simctl status_bar "$UDID" override     --time "9:41"     --batteryState charged     --batteryLevel 100     --wifiBars 3     --cellularBars 4 >/dev/null 2>&1 || true
+  log "Waiting for bootstatus (120s max)..."
+  if ! run_timeout 120 xcrun simctl bootstatus "$UDID" -b; then
+    log "bootstatus timed out or returned non-zero; checking simulator state..."
+    xcrun simctl list devices | grep "$UDID" || true
+  fi
 
-  xcrun simctl install "$UDID" "$APP_PATH"
+  log "Applying clean 9:41 status bar override (15s max)..."
+  run_timeout 15 xcrun simctl status_bar "$UDID" override     --time "9:41"     --batteryState charged     --batteryLevel 100     --wifiBars 3     --cellularBars 4 >/dev/null 2>&1 || log "status_bar override skipped/timed out (continuing)"
+
+  log "Installing app on $NAME..."
+  run_timeout 90 xcrun simctl install "$UDID" "$APP_PATH"
 
   for raw_loc in "${LOCALE_ARR[@]}"; do
     LOC="$(echo "$raw_loc" | xargs)"
@@ -112,16 +139,19 @@ while IFS='|' read -r SLUG UDID NAME OS_VER; do
       SCREEN="${PAIR##*:}"
       OUT_PNG="$LOC_DIR/${SLUG}-${FILE_TAG}.png"
 
-      xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
-      xcrun simctl launch "$UDID" "$BUNDLE_ID"         -AppleLanguages "($APPLE_LANG)"         -AppleLocale "$LOC"         --screenshot-screen "$SCREEN"         --screenshot-seconds 1500         --screenshot-elapsed 450         --screenshot-preset-index 2 >/dev/null
+      log "Launching $SCREEN ($LOC) on $SLUG..."
+      run_timeout 15 xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
+      run_timeout 30 xcrun simctl launch "$UDID" "$BUNDLE_ID"         -AppleLanguages "($APPLE_LANG)"         -AppleLocale "$LOC"         --screenshot-screen "$SCREEN"         --screenshot-seconds 1500         --screenshot-elapsed 450         --screenshot-preset-index 2 >/dev/null
 
-      sleep 3
-      xcrun simctl io "$UDID" screenshot "$OUT_PNG"
-      echo "Captured $OUT_PNG"
+      sleep 4
+      log "Capturing $OUT_PNG..."
+      run_timeout 30 xcrun simctl io "$UDID" screenshot --type=png "$OUT_PNG"
+      log "Captured $OUT_PNG ($(wc -c < "$OUT_PNG" | tr -d ' ') bytes)"
     done
   done
 
-  xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
+  log "Shutting down $NAME..."
+  run_timeout 30 xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
 done <<< "$DEVICE_LINES"
 
 python3 - "$OUT_DIR" "$SUMMARY_FILE" <<'PY'

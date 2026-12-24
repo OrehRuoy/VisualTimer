@@ -17,9 +17,14 @@ on:
         default: "en-US"
         type: string
 
+concurrency:
+  group: ios-screenshots
+  cancel-in-progress: true
+
 jobs:
   screenshots:
     runs-on: macos-26
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
