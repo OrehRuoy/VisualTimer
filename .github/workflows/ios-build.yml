@@ -48,7 +48,6 @@ jobs:
 
       - name: Run project & localization verification
         run: |
-          python3 -m pip install --quiet pillow
           python3 scripts/verify_project.py
 
       - name: Install XcodeGen & generate Xcode project

@@ -5,9 +5,9 @@ import json
 import os
 import plistlib
 import re
+import struct
 import sys
 from pathlib import Path
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 REQUIRED_LOCALES = [
@@ -108,11 +108,15 @@ def check_assets():
     if not icon_path.exists():
         errors.append("Missing AppIcon.png")
     else:
-        with Image.open(icon_path) as img:
-            if img.size != (1024, 1024):
-                errors.append(f"AppIcon.png must be 1024x1024, got {img.size}")
-            if img.mode != "RGB":
-                errors.append(f"AppIcon.png must be RGB (no alpha), got {img.mode}")
+        header = icon_path.read_bytes()[:26]
+        if len(header) < 26 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+            errors.append("AppIcon.png is not a valid PNG file")
+        else:
+            width, height, _bit_depth, color_type = struct.unpack(">IIBB", header[16:26])
+            if (width, height) != (1024, 1024):
+                errors.append(f"AppIcon.png must be 1024x1024, got {(width, height)}")
+            if color_type != 2:
+                errors.append(f"AppIcon.png must be RGB without alpha (PNG color_type=2), got {color_type}")
 
     sounds_dir = ROOT / "VisualTimer/Resources/Sounds"
     expected_sounds = ["chime.caf", "bell.caf", "pulse.caf", "bright.caf", "warm.caf"]
