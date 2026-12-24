@@ -152,75 +152,90 @@ private struct PaywallScreenshotView: View {
         settingsStore.resolvedStyle(isProUnlocked: storeKitManager.isProUnlocked)
     }
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 22) {
-                    VisualDiscView(progress: 0.72, style: activeStyle)
-                        .frame(maxWidth: 150, maxHeight: 150)
-                        .padding(.top, 12)
-
-                    VStack(spacing: 10) {
-                        Text("pro.section.title")
-                            .font(.title.weight(.bold))
-                        Text("pro.headline")
-                            .font(.headline)
-                            .foregroundStyle(activeStyle.accentColor)
-                            .multilineTextAlignment(.center)
-                        Text("pro.description")
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 8)
-                    }
-
-                    VStack(spacing: 12) {
-                        Button {
-                            Task {
-                                await storeKitManager.purchasePro()
-                            }
-                        } label: {
-                            HStack {
-                                Spacer()
-                                if let price = storeKitManager.displayPrice {
-                                    Text(String(format: String(localized: "pro.unlock_with_price_format"), price))
-                                        .font(.headline)
-                                } else {
-                                    Text("pro.unlock_button")
-                                        .font(.headline)
-                                }
-                                Spacer()
-                            }
-                            .padding(.vertical, 14)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("pro.purchase.button")
-
-                        Text("pro.family_sharing_note")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-
-                        Button("pro.restore_button") {
-                            Task {
-                                await storeKitManager.restorePurchases()
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .padding(.top, 4)
-                    }
-                    .padding(18)
-                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+            GeometryReader { proxy in
+                ScrollView {
+                    paywallContent
+                        .frame(maxWidth: horizontalSizeClass == .regular ? 520 : .infinity)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 32)
+                        .frame(maxWidth: .infinity)
+                        .frame(
+                            minHeight: proxy.size.height,
+                            alignment: horizontalSizeClass == .regular ? .center : .top
+                        )
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 32)
             }
-            .navigationTitle(Text("settings.title"))
+            // Screenshot-only paywall: keep the bar blank so "Settings" never sits above "Visual Timer Pro".
+            .navigationTitle(Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
             .task {
                 if storeKitManager.proProduct == nil {
                     await storeKitManager.loadProducts()
                 }
             }
+        }
+    }
+
+    private var paywallContent: some View {
+        VStack(spacing: 22) {
+            VisualDiscView(progress: 0.72, style: activeStyle)
+                .frame(maxWidth: 150, maxHeight: 150)
+                .padding(.top, 12)
+
+            VStack(spacing: 10) {
+                Text("pro.section.title")
+                    .font(.title.weight(.bold))
+                Text("pro.headline")
+                    .font(.headline)
+                    .foregroundStyle(activeStyle.accentColor)
+                    .multilineTextAlignment(.center)
+                Text("pro.description")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
+            }
+
+            VStack(spacing: 12) {
+                Button {
+                    Task {
+                        await storeKitManager.purchasePro()
+                    }
+                } label: {
+                    HStack {
+                        Spacer()
+                        if let price = storeKitManager.displayPrice {
+                            Text(String(format: String(localized: "pro.unlock_with_price_format"), price))
+                                .font(.headline)
+                        } else {
+                            Text("pro.unlock_button")
+                                .font(.headline)
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 14)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("pro.purchase.button")
+
+                Text("pro.family_sharing_note")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                Button("pro.restore_button") {
+                    Task {
+                        await storeKitManager.restorePurchases()
+                    }
+                }
+                .buttonStyle(.bordered)
+                .padding(.top, 4)
+            }
+            .padding(18)
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
         }
     }
 }
