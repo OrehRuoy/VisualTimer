@@ -111,8 +111,8 @@ while IFS='|' read -r SLUG UDID NAME OS_VER; do
 
   run_timeout 60 xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
 
-  log "Waiting for bootstatus (420s max)..."
-  if ! run_timeout 420 xcrun simctl bootstatus "$UDID" -b; then
+  log "Waiting for bootstatus (480s max)..."
+  if ! run_timeout 480 xcrun simctl bootstatus "$UDID" -b; then
     log "bootstatus timed out or returned non-zero; checking simulator state..."
     xcrun simctl list devices | grep "$UDID" || true
   fi
@@ -121,7 +121,7 @@ while IFS='|' read -r SLUG UDID NAME OS_VER; do
   run_timeout 15 xcrun simctl status_bar "$UDID" override     --time "9:41"     --batteryState charged     --batteryLevel 100     --wifiBars 3     --cellularBars 4 >/dev/null 2>&1 || log "status_bar override skipped/timed out (continuing)"
 
   log "Installing app on $NAME..."
-  run_timeout 90 xcrun simctl install "$UDID" "$APP_PATH"
+  run_timeout 120 xcrun simctl install "$UDID" "$APP_PATH"
 
   for raw_loc in "${LOCALE_ARR[@]}"; do
     LOC="$(echo "$raw_loc" | xargs)"
@@ -141,11 +141,11 @@ while IFS='|' read -r SLUG UDID NAME OS_VER; do
 
       log "Launching $SCREEN ($LOC) on $SLUG..."
       run_timeout 15 xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
-      run_timeout 60 xcrun simctl launch "$UDID" "$BUNDLE_ID"         -AppleLanguages "($APPLE_LANG)"         -AppleLocale "$LOC"         --screenshot-screen "$SCREEN"         --screenshot-seconds 1500         --screenshot-elapsed 450         --screenshot-preset-index 2 >/dev/null
+      run_timeout 120 xcrun simctl launch "$UDID" "$BUNDLE_ID"         -AppleLanguages "($APPLE_LANG)"         -AppleLocale "$LOC"         --screenshot-screen "$SCREEN"         --screenshot-seconds 1500         --screenshot-elapsed 450         --screenshot-preset-index 2 >/dev/null
 
-      sleep 4
+      sleep 6
       log "Capturing $OUT_PNG..."
-      run_timeout 30 xcrun simctl io "$UDID" screenshot --type=png "$OUT_PNG"
+      run_timeout 90 xcrun simctl io "$UDID" screenshot --type=png "$OUT_PNG"
       log "Captured $OUT_PNG ($(wc -c < "$OUT_PNG" | tr -d ' ') bytes)"
     done
   done
