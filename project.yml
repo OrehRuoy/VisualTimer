@@ -26,10 +26,9 @@ targets:
       - path: VisualTimer
         excludes:
           - Info.plist
-    info:
-      path: VisualTimer/Info.plist
     settings:
       base:
+        INFOPLIST_FILE: VisualTimer/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.orehruoy.visualtimer
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -52,10 +51,9 @@ targets:
         excludes:
           - Info.plist
       - path: VisualTimer/Resources/Localizable.xcstrings
-    info:
-      path: VisualTimerWidget/Info.plist
     settings:
       base:
+        INFOPLIST_FILE: VisualTimerWidget/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.orehruoy.visualtimer.widget
         SKIP_INSTALL: YES
         SUPPORTS_LIVE_ACTIVITIES: YES
