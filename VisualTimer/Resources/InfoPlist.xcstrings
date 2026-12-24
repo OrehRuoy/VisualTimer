@@ -1,0 +1,146 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "CFBundleDisplayName": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer"
+          }
+        }
+      }
+    },
+    "NSAlarmKitUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer uses Alarms to sound your countdown alert reliably, even when Silent or Focus mode is active."
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer usa Alarmas para hacer sonar tu aviso de cuenta atrás incluso en modo Silencio o Concentración."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer usa Alarmas para hacer sonar tu alerta incluso cuando el modo Silencio o Enfoque está activo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer nutzt Wecker, damit dein Countdown-Alarm auch im Lautlos- oder Fokusmodus zuverlässig ertönt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer utilise les Alarmes pour faire sonner votre minuteur de façon fiable, même en mode Silencieux ou Concentration."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer usa le Sveglie per far suonare il tuo timer in modo affidabile, anche in modalità Silenzioso o Full immersion."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timerは、消音モードや集中モード中でも確実にカウントダウン終了を知らせるためにアラームを使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer는 무음 모드나 집중 모드에서도 카운트다운 종료 알림이 확실히 울리도록 알람을 사용합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Visual Timer usa Alarmes para tocar seu alerta com confiabilidade, mesmo no modo Silencioso ou Foco."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer gebruikt Wekkers om je aftelmelding betrouwbaar te laten klinken, zelfs in de stille of Focus-modus."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual Timer 使用鬧鐘功能，確保在靜音或專注模式下也能可靠地響起倒數結束提示。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

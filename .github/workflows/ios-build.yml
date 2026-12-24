@@ -1,0 +1,126 @@
+name: iOS Build & Test
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label"
+        required: false
+        default: "macos-26"
+        type: choice
+        options:
+          - macos-26
+          - macos-26-intel
+
+jobs:
+  build-and-test:
+    runs-on: ${{ github.event.inputs.runner || 'macos-26' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Xcode & SDK environment
+        id: env_check
+        run: |
+          echo "=== macOS ==="
+          sw_vers
+          echo "=== Installed Xcodes ==="
+          ls -d /Applications/Xcode*.app || true
+          echo "=== Active Xcode ==="
+          xcodebuild -version
+          echo "=== Available SDKs ==="
+          xcodebuild -showsdks
+          SIM_SDK_PATH="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          IOS_SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+          echo "iphonesimulator SDK: $SIM_SDK_PATH"
+          echo "iphoneos SDK: $IOS_SDK_PATH"
+          if [ -d "$SIM_SDK_PATH/System/Library/Frameworks/AlarmKit.framework" ] || [ -d "$IOS_SDK_PATH/System/Library/Frameworks/AlarmKit.framework" ]; then
+            ALARMKIT_SDK="YES"
+          else
+            ALARMKIT_SDK="NO"
+          fi
+          echo "AlarmKit.framework present in SDK: $ALARMKIT_SDK"
+          echo "alarmkit_sdk=$ALARMKIT_SDK" >> "$GITHUB_OUTPUT"
+          echo "xcode_ver=$(xcodebuild -version | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Run project & localization verification
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/verify_project.py
+
+      - name: Install XcodeGen & generate Xcode project
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+
+      - name: Select available iPhone Simulator
+        id: sim
+        run: |
+          SIM_ID="$(python3 - <<'PY'
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      candidates.append((runtime, d["name"], d["udid"]))
+          if not candidates:
+              sys.exit("No available iPhone simulator found")
+          candidates.sort(key=lambda x: x[0], reverse=True)
+          runtime, name, udid = candidates[0]
+          print(f"Selected simulator: {name} ({runtime}) -> {udid}", file=sys.stderr)
+          print(udid)
+          PY
+          )"
+          echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Build & run unit tests (iOS Simulator, unsigned)
+        run: |
+          xcodebuild test \
+            -project VisualTimer.xcodeproj \
+            -scheme VisualTimer \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build generic iphonesimulator app & inspect bundle
+        run: |
+          xcodebuild build \
+            -project VisualTimer.xcodeproj \
+            -scheme VisualTimer \
+            -sdk iphonesimulator \
+            -configuration Release \
+            -derivedDataPath build/ReleaseDerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+          APP_PATH="build/ReleaseDerivedData/Build/Products/Release-iphonesimulator/VisualTimer.app"
+          test -d "$APP_PATH"
+          test -d "$APP_PATH/PlugIns/VisualTimerWidget.appex"
+
+          APP_SIZE_KB="$(du -sk "$APP_PATH" | awk '{print $1}')"
+          APP_SIZE_MB="$(python3 -c "print(f'{int($APP_SIZE_KB)/1024:.2f}')")"
+          LPROJ_COUNT="$(find "$APP_PATH" -maxdepth 1 -name '*.lproj' | wc -l | tr -d ' ')"
+          ALARM_DESC="$(/usr/libexec/PlistBuddy -c 'Print :NSAlarmKitUsageDescription' "$APP_PATH/Info.plist")"
+          OTOOL_ALARMKIT="$(otool -L "$APP_PATH/VisualTimer" | grep -i AlarmKit || true)"
+
+          echo "Built app size: ${APP_SIZE_MB} MB"
+          echo "Compiled .lproj count: $LPROJ_COUNT"
+          echo "NSAlarmKitUsageDescription: $ALARM_DESC"
+          echo "AlarmKit link line: ${OTOOL_ALARMKIT:-none}"
+
+          {
+            echo "## VisualTimer iOS CI Summary"
+            echo "- **Xcode:** ${{ steps.env_check.outputs.xcode_ver }}"
+            echo "- **AlarmKit.framework in SDK:** ${{ steps.env_check.outputs.alarmkit_sdk }}"
+            echo "- **AlarmKit linked in binary:** ${OTOOL_ALARMKIT:-Not linked (SDK fallback)}"
+            echo "- **Built Simulator .app size:** ${APP_SIZE_MB} MB"
+            echo "- **Widget extension embedded:** `PlugIns/VisualTimerWidget.appex` (verified)"
+            echo "- **Compiled .lproj bundles:** $LPROJ_COUNT"
+          } >> "$GITHUB_STEP_SUMMARY"

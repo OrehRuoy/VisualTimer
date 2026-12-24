@@ -1,0 +1,32 @@
+{
+  "identifier": "7E3C6F24-9B81-4A1E-B390-6C4E1B20D511",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "3.99",
+      "familyShareable": true,
+      "internalID": "A1B2C3D4-E5F6-4789-ABCD-0123456789EF",
+      "localizations": [
+        {
+          "description": "Unlock unlimited saved presets, extra visual styles, and additional end sounds with a single one-time purchase.",
+          "displayName": "Visual Timer Pro",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "orehruoy.visualtimer.pro",
+      "referenceName": "Visual Timer Pro",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

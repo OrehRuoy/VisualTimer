@@ -1,0 +1,28 @@
+# Xcode & build artifacts
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+build/
+.build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcuserstate
+xcuserdata/
+
+# Signing & secrets (NEVER commit)
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
+AuthKey_*.p8
+*.pem
+*.key
+
+# macOS & Python
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
