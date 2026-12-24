@@ -32,12 +32,12 @@ public final class TimerStore: ObservableObject {
         settingsStore: SettingsStore,
         storeKitManager: StoreKitManager,
         alertScheduler: AlertScheduler,
-        liveActivityController: LiveActivityController = LiveActivityController()
+        liveActivityController: LiveActivityController? = nil
     ) {
         self.settingsStore = settingsStore
         self.storeKitManager = storeKitManager
         self.alertScheduler = alertScheduler
-        self.liveActivityController = liveActivityController
+        self.liveActivityController = liveActivityController ?? LiveActivityController()
     }
 
     public var isSessionActive: Bool {
