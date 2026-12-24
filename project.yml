@@ -73,3 +73,31 @@ targets:
         BUNDLE_LOADER: "$(TEST_HOST)"
     dependencies:
       - target: VisualTimer
+
+  VisualTimerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: VisualTimerUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.orehruoy.visualtimer.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: VisualTimer
+    dependencies:
+      - target: VisualTimer
+
+schemes:
+  VisualTimerScreenshots:
+    build:
+      targets:
+        VisualTimer: all
+        VisualTimerUITests: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: VisualTimer.storekit
+    test:
+      config: Debug
+      targets:
+        - VisualTimerUITests

@@ -7,8 +7,11 @@ on:
     paths:
       - ".github/workflows/ios-screenshots.yml"
       - "scripts/capture_screenshots.sh"
+      - "project.yml"
+      - "VisualTimer.storekit"
       - "VisualTimer/VisualTimerApp.swift"
       - "VisualTimer/Stores/TimerStore.swift"
+      - "VisualTimerUITests/**"
   workflow_dispatch:
     inputs:
       locales:
@@ -39,23 +42,11 @@ jobs:
           fi
           xcodegen generate
 
-      - name: Build Debug iOS Simulator app (unsigned)
-        run: |
-          xcodebuild build \
-            -project VisualTimer.xcodeproj \
-            -scheme VisualTimer \
-            -sdk iphonesimulator \
-            -configuration Debug \
-            -derivedDataPath build/ScreenshotDerivedData \
-            CODE_SIGNING_ALLOWED=NO
-
-      - name: Capture Simulator screenshots
+      - name: Capture Simulator screenshots (with VisualTimer.storekit)
         env:
           LOCALES_INPUT: ${{ github.event.inputs.locales || 'en-US' }}
         run: |
-          APP_PATH="build/ScreenshotDerivedData/Build/Products/Debug-iphonesimulator/VisualTimer.app"
-          test -d "$APP_PATH"
-          bash scripts/capture_screenshots.sh "$APP_PATH" "build/screenshots" "$LOCALES_INPUT"
+          bash scripts/capture_screenshots.sh "VisualTimer.xcodeproj" "build/screenshots" "$LOCALES_INPUT"
           {
             echo "## VisualTimer Simulator Screenshots"
             echo '```'

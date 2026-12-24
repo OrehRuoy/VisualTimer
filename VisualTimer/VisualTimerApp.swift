@@ -10,6 +10,9 @@ struct VisualTimerApp: App {
     @StateObject private var timerStore: TimerStore
 
     @State private var showingSettings = false
+    #if DEBUG
+    private let screenshotPaywallMode: Bool
+    #endif
 
     init() {
         let settings = SettingsStore()
@@ -23,6 +26,7 @@ struct VisualTimerApp: App {
 
         var openSettingsOnLaunch = false
         #if DEBUG
+        var openPaywallOnLaunch = false
         let args = ProcessInfo.processInfo.arguments
         if let screenIdx = args.firstIndex(of: "--screenshot-screen"),
            args.indices.contains(screenIdx + 1) {
@@ -65,8 +69,11 @@ struct VisualTimerApp: App {
                 )
             } else if screen == "settings" {
                 openSettingsOnLaunch = true
+            } else if screen == "paywall" {
+                openPaywallOnLaunch = true
             }
         }
+        self.screenshotPaywallMode = openPaywallOnLaunch
         #endif
 
         _settingsStore = StateObject(wrappedValue: settings)
@@ -79,6 +86,28 @@ struct VisualTimerApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
+                #if DEBUG
+                if screenshotPaywallMode {
+                    PaywallScreenshotView(
+                        settingsStore: settingsStore,
+                        storeKitManager: storeKitManager
+                    )
+                } else if timerStore.isSessionActive {
+                    RunningView(
+                        timerStore: timerStore,
+                        settingsStore: settingsStore,
+                        storeKitManager: storeKitManager,
+                        onOpenSettings: { showingSettings = true }
+                    )
+                } else {
+                    SetupView(
+                        timerStore: timerStore,
+                        settingsStore: settingsStore,
+                        storeKitManager: storeKitManager,
+                        onOpenSettings: { showingSettings = true }
+                    )
+                }
+                #else
                 if timerStore.isSessionActive {
                     RunningView(
                         timerStore: timerStore,
@@ -94,6 +123,7 @@ struct VisualTimerApp: App {
                         onOpenSettings: { showingSettings = true }
                     )
                 }
+                #endif
             }
             .tint(settingsStore.resolvedStyle(isProUnlocked: storeKitManager.isProUnlocked).accentColor)
             .sheet(isPresented: $showingSettings) {
@@ -112,3 +142,86 @@ struct VisualTimerApp: App {
         }
     }
 }
+
+#if DEBUG
+private struct PaywallScreenshotView: View {
+    @ObservedObject var settingsStore: SettingsStore
+    @ObservedObject var storeKitManager: StoreKitManager
+
+    private var activeStyle: TimerStyle {
+        settingsStore.resolvedStyle(isProUnlocked: storeKitManager.isProUnlocked)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    VisualDiscView(progress: 0.72, style: activeStyle)
+                        .frame(maxWidth: 150, maxHeight: 150)
+                        .padding(.top, 12)
+
+                    VStack(spacing: 10) {
+                        Text("pro.section.title")
+                            .font(.title.weight(.bold))
+                        Text("pro.headline")
+                            .font(.headline)
+                            .foregroundStyle(activeStyle.accentColor)
+                            .multilineTextAlignment(.center)
+                        Text("pro.description")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 8)
+                    }
+
+                    VStack(spacing: 12) {
+                        Button {
+                            Task {
+                                await storeKitManager.purchasePro()
+                            }
+                        } label: {
+                            HStack {
+                                Spacer()
+                                if let price = storeKitManager.displayPrice {
+                                    Text(String(format: String(localized: "pro.unlock_with_price_format"), price))
+                                        .font(.headline)
+                                } else {
+                                    Text("pro.unlock_button")
+                                        .font(.headline)
+                                }
+                                Spacer()
+                            }
+                            .padding(.vertical, 14)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("pro.purchase.button")
+
+                        Text("pro.family_sharing_note")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+
+                        Button("pro.restore_button") {
+                            Task {
+                                await storeKitManager.restorePurchases()
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .padding(.top, 4)
+                    }
+                    .padding(18)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 32)
+            }
+            .navigationTitle(Text("settings.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .task {
+                if storeKitManager.proProduct == nil {
+                    await storeKitManager.loadProducts()
+                }
+            }
+        }
+    }
+}
+#endif
