@@ -219,6 +219,22 @@ public final class TimerStore: ObservableObject {
         }
     }
 
+
+    #if DEBUG
+    public func configureForScreenshot(totalDuration: TimeInterval, elapsed: TimeInterval, label: String) {
+        completionTask?.cancel()
+        let clampedTotal = TimerMath.clampDuration(totalDuration)
+        let remaining = max(1, clampedTotal - max(0, elapsed))
+        self.totalDuration = clampedTotal
+        self.endDate = Date().addingTimeInterval(remaining)
+        self.remainingWhenPaused = remaining
+        self.activeLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.activeAlertMode = .alarmKit
+        self.liveActivityCappedOverEightHours = false
+        self.phase = .running
+    }
+    #endif
+
     public func previewSound(_ sound: AlarmSoundOption) {
         playSoundFile(sound)
     }

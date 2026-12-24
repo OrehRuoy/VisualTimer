@@ -1,0 +1,67 @@
+name: iOS Simulator Screenshots
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/ios-screenshots.yml"
+      - "scripts/capture_screenshots.sh"
+      - "VisualTimer/VisualTimerApp.swift"
+      - "VisualTimer/Stores/TimerStore.swift"
+  workflow_dispatch:
+    inputs:
+      locales:
+        description: "Comma-separated locales (e.g. en-US,ja,de) or 'all' for all 11 supported non-Russian locales"
+        required: false
+        default: "en-US"
+        type: string
+
+jobs:
+  screenshots:
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run project & localization verification
+        run: python3 scripts/verify_project.py
+
+      - name: Install XcodeGen & generate Xcode project
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+
+      - name: Build Debug iOS Simulator app (unsigned)
+        run: |
+          xcodebuild build \
+            -project VisualTimer.xcodeproj \
+            -scheme VisualTimer \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -derivedDataPath build/ScreenshotDerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Capture Simulator screenshots
+        env:
+          LOCALES_INPUT: ${{ github.event.inputs.locales || 'en-US' }}
+        run: |
+          APP_PATH="build/ScreenshotDerivedData/Build/Products/Debug-iphonesimulator/VisualTimer.app"
+          test -d "$APP_PATH"
+          bash scripts/capture_screenshots.sh "$APP_PATH" "build/screenshots" "$LOCALES_INPUT"
+          {
+            echo "## VisualTimer Simulator Screenshots"
+            echo '```'
+            cat build/screenshots/summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload screenshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: visualtimer-screenshots
+          path: build/screenshots
+          if-no-files-found: error
+          retention-days: 30
