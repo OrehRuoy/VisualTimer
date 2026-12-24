@@ -9,6 +9,8 @@ struct SettingsView: View {
     @ObservedObject var alertScheduler: AlertScheduler
     @ObservedObject var timerStore: TimerStore
 
+    @State private var showingPaywall = false
+
     var body: some View {
         NavigationStack {
             List {
@@ -25,7 +27,14 @@ struct SettingsView: View {
                     Button("alert.done") {
                         dismiss()
                     }
+                    .accessibilityIdentifier("settings.done.button")
                 }
+            }
+            .sheet(isPresented: $showingPaywall) {
+                ProPaywallSheet(
+                    settingsStore: settingsStore,
+                    storeKitManager: storeKitManager
+                )
             }
             .task {
                 await alertScheduler.refreshAuthorizationStatuses()
@@ -39,7 +48,9 @@ struct SettingsView: View {
                 let locked = style.isPro && !storeKitManager.isProUnlocked
                 let selected = settingsStore.resolvedStyle(isProUnlocked: storeKitManager.isProUnlocked) == style
                 Button {
-                    if !locked {
+                    if locked {
+                        showingPaywall = true
+                    } else {
                         settingsStore.selectedStyleID = style.rawValue
                     }
                 } label: {
@@ -60,7 +71,8 @@ struct SettingsView: View {
                         }
                     }
                 }
-                .disabled(locked)
+                .accessibilityIdentifier("settings.style.\(style.rawValue)")
+                .accessibilityValue(selected ? "selected" : (locked ? "locked" : "unselected"))
             }
         }
     }
@@ -72,10 +84,12 @@ struct SettingsView: View {
                 let selected = settingsStore.resolvedSound(isProUnlocked: storeKitManager.isProUnlocked) == sound
                 HStack(spacing: 12) {
                     Button {
-                        if !locked {
+                        timerStore.previewSound(sound)
+                        if locked {
+                            showingPaywall = true
+                        } else {
                             settingsStore.selectedSoundID = sound.rawValue
                         }
-                        timerStore.previewSound(sound)
                     } label: {
                         HStack {
                             Image(systemName: "speaker.wave.2")
@@ -93,6 +107,8 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    .accessibilityIdentifier("settings.sound.\(sound.rawValue)")
+                    .accessibilityValue(selected ? "selected" : (locked ? "locked" : "unselected"))
                 }
             }
         }
@@ -165,6 +181,7 @@ struct SettingsView: View {
                 Label("pro.unlocked.badge", systemImage: "checkmark.seal.fill")
                     .foregroundStyle(.green)
                     .font(.headline)
+                    .accessibilityIdentifier("settings.pro.unlocked.badge")
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("pro.headline")
@@ -198,6 +215,7 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(storeKitManager.isPurchasing)
+                    .accessibilityIdentifier("settings.pro.purchase.button")
                 }
                 .padding(.vertical, 4)
             }
@@ -208,6 +226,7 @@ struct SettingsView: View {
                 }
             }
             .disabled(storeKitManager.isPurchasing)
+            .accessibilityIdentifier("settings.pro.restore.button")
 
             if let messageKey = storeKitManager.statusMessageKey {
                 Text(LocalizedStringKey(messageKey))
@@ -231,6 +250,126 @@ struct SettingsView: View {
         case .authorized: return "permission.allowed"
         case .denied: return "permission.denied"
         case .notDetermined: return "permission.not_set"
+        }
+    }
+}
+
+struct ProPaywallSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    @ObservedObject var settingsStore: SettingsStore
+    @ObservedObject var storeKitManager: StoreKitManager
+
+    private var activeStyle: TimerStyle {
+        settingsStore.resolvedStyle(isProUnlocked: storeKitManager.isProUnlocked)
+    }
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 22) {
+                        VisualDiscView(progress: 0.72, style: activeStyle)
+                            .frame(maxWidth: 150, maxHeight: 150)
+                            .padding(.top, 12)
+
+                        VStack(spacing: 10) {
+                            Text("pro.section.title")
+                                .font(.title.weight(.bold))
+                            Text("pro.headline")
+                                .font(.headline)
+                                .foregroundStyle(activeStyle.accentColor)
+                                .multilineTextAlignment(.center)
+                            Text("pro.description")
+                                .font(.body)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 8)
+                        }
+
+                        VStack(spacing: 12) {
+                            if storeKitManager.isProUnlocked {
+                                Label("pro.unlocked.badge", systemImage: "checkmark.seal.fill")
+                                    .foregroundStyle(.green)
+                                    .font(.headline)
+                                    .padding(.vertical, 8)
+                                    .accessibilityIdentifier("pro.unlocked.badge")
+                            } else {
+                                Button {
+                                    Task {
+                                        await storeKitManager.purchasePro()
+                                    }
+                                } label: {
+                                    HStack {
+                                        Spacer()
+                                        if storeKitManager.isPurchasing {
+                                            ProgressView()
+                                        } else if let price = storeKitManager.displayPrice {
+                                            Text(String(format: String(localized: "pro.unlock_with_price_format"), price))
+                                                .font(.headline)
+                                        } else {
+                                            Text("pro.unlock_button")
+                                                .font(.headline)
+                                        }
+                                        Spacer()
+                                    }
+                                    .padding(.vertical, 14)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(storeKitManager.isPurchasing)
+                                .accessibilityIdentifier("pro.purchase.button")
+                            }
+
+                            Text("pro.family_sharing_note")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+
+                            Button("pro.restore_button") {
+                                Task {
+                                    await storeKitManager.restorePurchases()
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(storeKitManager.isPurchasing)
+                            .padding(.top, 4)
+                            .accessibilityIdentifier("pro.restore.button")
+
+                            if let messageKey = storeKitManager.statusMessageKey {
+                                Text(LocalizedStringKey(messageKey))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(18)
+                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                    }
+                    .frame(maxWidth: horizontalSizeClass == .regular ? 520 : .infinity)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: .infinity)
+                    .frame(
+                        minHeight: proxy.size.height,
+                        alignment: horizontalSizeClass == .regular ? .center : .top
+                    )
+                }
+            }
+            .accessibilityIdentifier("pro.paywall.sheet")
+            .navigationTitle(Text(verbatim: ""))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("alert.done") {
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("pro.paywall.done.button")
+                }
+            }
+            .task {
+                if storeKitManager.proProduct == nil {
+                    await storeKitManager.loadProducts()
+                }
+            }
         }
     }
 }

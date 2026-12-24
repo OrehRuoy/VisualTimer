@@ -38,11 +38,13 @@ struct RunningView: View {
                         Text("running.times_up")
                             .font(.largeTitle.weight(.bold))
                             .foregroundStyle(activeStyle.accentColor)
+                            .accessibilityIdentifier("running.times_up.text")
                     } else if settingsStore.showNumeric {
                         Text(TimerMath.format(remaining))
                             .font(.system(size: 48, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .contentTransition(.numericText())
+                            .accessibilityIdentifier("running.countdown.text")
                     } else {
                         Text("running.numeric_hidden")
                             .font(.subheadline)
@@ -63,12 +65,14 @@ struct RunningView: View {
                         Image(systemName: settingsStore.showNumeric ? "eye" : "eye.slash")
                             .accessibilityLabel(Text(LocalizedStringKey(settingsStore.showNumeric ? "running.hide_numbers" : "running.show_numbers")))
                     }
+                    .accessibilityIdentifier("running.toggle_numeric.button")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: onOpenSettings) {
                         Image(systemName: "slider.horizontal.3")
                             .accessibilityLabel(Text("settings.title"))
                     }
+                    .accessibilityIdentifier("running.settings.button")
                 }
             }
         }
@@ -90,6 +94,7 @@ struct RunningView: View {
                 .padding(.vertical, 8)
                 .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 16)
+                .accessibilityIdentifier("running.alert_banner")
             }
 
             if timerStore.liveActivityCappedOverEightHours {
@@ -121,6 +126,7 @@ struct RunningView: View {
                         .padding(.vertical, 12)
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("running.restart.button")
 
                 Button {
                     timerStore.stop()
@@ -131,6 +137,7 @@ struct RunningView: View {
                         .padding(.vertical, 12)
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("running.done.button")
             }
             .padding(.horizontal, 20)
         } else {
@@ -145,6 +152,7 @@ struct RunningView: View {
                             .padding(.vertical, 12)
                     }
                     .buttonStyle(.bordered)
+                    .accessibilityIdentifier("running.reset.button")
 
                     Button {
                         if timerStore.phase == .running {
@@ -162,6 +170,7 @@ struct RunningView: View {
                         .padding(.vertical, 12)
                     }
                     .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("running.pause_resume.button")
                 }
 
                 Text("running.hold_to_stop")
@@ -175,6 +184,7 @@ struct RunningView: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("running.stop"))
+                    .accessibilityIdentifier("running.hold_to_stop.button")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction {
                         timerStore.stop()

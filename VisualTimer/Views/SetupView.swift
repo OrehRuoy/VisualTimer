@@ -5,6 +5,7 @@ struct SetupView: View {
     @ObservedObject var settingsStore: SettingsStore
     @ObservedObject var storeKitManager: StoreKitManager
     let onOpenSettings: () -> Void
+    let onOpenPaywall: () -> Void
 
     @State private var hours: Int = 0
     @State private var minutes: Int = 5
@@ -49,6 +50,7 @@ struct SetupView: View {
                         Image(systemName: "slider.horizontal.3")
                             .accessibilityLabel(Text("settings.title"))
                     }
+                    .accessibilityIdentifier("setup.settings.button")
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -67,17 +69,20 @@ struct SetupView: View {
                 unitWheel(
                     selection: $hours,
                     range: 0..<24,
-                    unitKey: "unit.hours_short"
+                    unitKey: "unit.hours_short",
+                    identifier: "setup.hours.picker"
                 )
                 unitWheel(
                     selection: $minutes,
                     range: 0..<60,
-                    unitKey: "unit.minutes_short"
+                    unitKey: "unit.minutes_short",
+                    identifier: "setup.minutes.picker"
                 )
                 unitWheel(
                     selection: $seconds,
                     range: 0..<60,
-                    unitKey: "unit.seconds_short"
+                    unitKey: "unit.seconds_short",
+                    identifier: "setup.seconds.picker"
                 )
             }
             .frame(height: 132)
@@ -86,7 +91,12 @@ struct SetupView: View {
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private func unitWheel(selection: Binding<Int>, range: Range<Int>, unitKey: LocalizedStringKey) -> some View {
+    private func unitWheel(
+        selection: Binding<Int>,
+        range: Range<Int>,
+        unitKey: LocalizedStringKey,
+        identifier: String
+    ) -> some View {
         VStack(spacing: 2) {
             Picker(unitKey, selection: selection) {
                 ForEach(range, id: \.self) { value in
@@ -97,6 +107,7 @@ struct SetupView: View {
             }
             .pickerStyle(.wheel)
             .labelsHidden()
+            .accessibilityIdentifier(identifier)
 
             Text(unitKey)
                 .font(.caption.weight(.medium))
@@ -110,6 +121,7 @@ struct SetupView: View {
             TextField(String(localized: "setup.label.placeholder"), text: $label)
                 .textFieldStyle(.plain)
                 .submitLabel(.done)
+                .accessibilityIdentifier("setup.label.field")
 
             Button {
                 saveCurrentAsPreset()
@@ -119,6 +131,7 @@ struct SetupView: View {
             }
             .buttonStyle(.bordered)
             .disabled(!canStart)
+            .accessibilityIdentifier("setup.save_preset.button")
         }
         .padding(14)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -135,6 +148,7 @@ struct SetupView: View {
                     Text(String(format: String(localized: "setup.presets.free_count_format"), settingsStore.customPresets.count, SettingsStore.freeCustomPresetLimit))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("setup.presets.free_count")
                 }
             }
 
@@ -173,29 +187,16 @@ struct SetupView: View {
 
             Spacer()
 
-            Button {
-                applyPreset(preset)
-                timerStore.start(
-                    duration: TimeInterval(preset.durationSeconds),
-                    label: preset.displayLabel
-                )
-            } label: {
-                Image(systemName: "play.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(width: 34, height: 34)
-            }
-            .buttonStyle(.borderedProminent)
-            .clipShape(Circle())
-            .accessibilityLabel(Text("setup.start"))
-
             if deletable {
                 Button(role: .destructive) {
                     settingsStore.deleteCustomPreset(id: preset.id)
                 } label: {
                     Image(systemName: "trash")
                         .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(6)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("setup.delete_preset"))
             }
         }
@@ -221,6 +222,7 @@ struct SetupView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!canStart)
+            .accessibilityIdentifier("setup.start.button")
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
@@ -238,7 +240,7 @@ struct SetupView: View {
     private func saveCurrentAsPreset() {
         guard canStart else { return }
         if !settingsStore.canAddCustomPreset(isProUnlocked: storeKitManager.isProUnlocked) {
-            onOpenSettings()
+            onOpenPaywall()
             return
         }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -69,27 +69,43 @@ jobs:
                   continue
               for d in devices:
                   if d.get("isAvailable") and "iPhone" in d.get("name", ""):
-                      candidates.append((runtime, d["name"], d["udid"]))
+                      prio = 2 if "Pro Max" in d["name"] else (1 if "Pro" in d["name"] else 0)
+                      candidates.append((runtime, prio, d["name"], d["udid"]))
           if not candidates:
               sys.exit("No available iPhone simulator found")
-          candidates.sort(key=lambda x: x[0], reverse=True)
-          runtime, name, udid = candidates[0]
+          candidates.sort(key=lambda x: (x[0], x[1], x[2]), reverse=True)
+          runtime, _prio, name, udid = candidates[0]
           print(f"Selected simulator: {name} ({runtime}) -> {udid}", file=sys.stderr)
           print(udid)
           PY
           )"
           echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
 
-      - name: Build & run unit tests (iOS Simulator, unsigned)
+      - name: Build & run unit + functional UI tests (iOS Simulator, unsigned)
         run: |
+          rm -rf build/TestResults.xcresult
+          set -o pipefail
           xcodebuild test \
             -project VisualTimer.xcodeproj \
             -scheme VisualTimer \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO
+            -resultBundlePath build/TestResults.xcresult \
+            -only-testing:VisualTimerTests \
+            -only-testing:VisualTimerUITests/FunctionalUITests \
+            CODE_SIGNING_ALLOWED=NO | tee build/xcodebuild-test.log
 
-      - name: Build generic iphonesimulator app & inspect bundle
+      - name: Print per-test summary
+        if: always()
+        run: |
+          if [ -f build/xcodebuild-test.log ]; then
+            echo "=== Executed Test Cases ==="
+            grep -E "Test Case '.*' (passed|failed)" build/xcodebuild-test.log || true
+            echo "=== Test Suite Summary ==="
+            grep -E "Executed [0-9]+ tests?" build/xcodebuild-test.log || true
+          fi
+
+      - name: Build generic iphonesimulator app & inspect Release bundle
         run: |
           xcodebuild build \
             -project VisualTimer.xcodeproj \
@@ -102,14 +118,25 @@ jobs:
           APP_PATH="build/ReleaseDerivedData/Build/Products/Release-iphonesimulator/VisualTimer.app"
           test -d "$APP_PATH"
           test -d "$APP_PATH/PlugIns/VisualTimerWidget.appex"
+          test ! -e "$APP_PATH/VisualTimer.storekit"
+
+          echo "=== PlugIns directory ==="
+          ls -la "$APP_PATH/PlugIns"
+          WIDGET_BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/PlugIns/VisualTimerWidget.appex/Info.plist")"
+          WIDGET_EXT_POINT="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP_PATH/PlugIns/VisualTimerWidget.appex/Info.plist")"
+          echo "Widget CFBundleIdentifier: $WIDGET_BUNDLE_ID"
+          echo "Widget NSExtensionPointIdentifier: $WIDGET_EXT_POINT"
+          test "$WIDGET_BUNDLE_ID" = "com.orehruoy.visualtimer.widget"
+          test "$WIDGET_EXT_POINT" = "com.apple.widgetkit-extension"
 
           APP_SIZE_KB="$(du -sk "$APP_PATH" | awk '{print $1}')"
+          APP_SIZE_BYTES="$(python3 -c "import os; print(sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk('$APP_PATH') for f in fs))")"
           APP_SIZE_MB="$(python3 -c "print(f'{int($APP_SIZE_KB)/1024:.2f}')")"
           LPROJ_COUNT="$(find "$APP_PATH" -maxdepth 1 -name '*.lproj' | wc -l | tr -d ' ')"
           ALARM_DESC="$(/usr/libexec/PlistBuddy -c 'Print :NSAlarmKitUsageDescription' "$APP_PATH/Info.plist")"
           OTOOL_ALARMKIT="$(otool -L "$APP_PATH/VisualTimer" | grep -i AlarmKit || true)"
 
-          echo "Built app size: ${APP_SIZE_MB} MB"
+          echo "Built app size: ${APP_SIZE_MB} MB (${APP_SIZE_BYTES} bytes, ${APP_SIZE_KB} KB)"
           echo "Compiled .lproj count: $LPROJ_COUNT"
           echo "NSAlarmKitUsageDescription: $ALARM_DESC"
           echo "AlarmKit link line: ${OTOOL_ALARMKIT:-none}"
@@ -119,7 +146,8 @@ jobs:
             echo "- **Xcode:** ${{ steps.env_check.outputs.xcode_ver }}"
             echo "- **AlarmKit.framework in SDK:** ${{ steps.env_check.outputs.alarmkit_sdk }}"
             echo "- **AlarmKit linked in binary:** ${OTOOL_ALARMKIT:-Not linked (SDK fallback)}"
-            echo "- **Built Simulator .app size:** ${APP_SIZE_MB} MB"
-            echo "- **Widget extension embedded:** `PlugIns/VisualTimerWidget.appex` (verified)"
+            echo "- **Built Simulator .app size:** ${APP_SIZE_MB} MB (${APP_SIZE_BYTES} bytes)"
+            echo '- **Widget extension embedded:** `PlugIns/VisualTimerWidget.appex` (verified: com.orehruoy.visualtimer.widget / com.apple.widgetkit-extension)'
+            echo '- **VisualTimer.storekit excluded from Release .app:** verified'
             echo "- **Compiled .lproj bundles:** $LPROJ_COUNT"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -10,11 +10,29 @@ struct VisualTimerApp: App {
     @StateObject private var timerStore: TimerStore
 
     @State private var showingSettings = false
+    @State private var showingPaywall = false
     #if DEBUG
     private let screenshotPaywallMode: Bool
     #endif
 
     init() {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("--reset-state") {
+            let defaults = UserDefaults.standard
+            for key in [
+                "visualtimer.selectedStyleID",
+                "visualtimer.selectedSoundID",
+                "visualtimer.soundEnabled",
+                "visualtimer.hapticsEnabled",
+                "visualtimer.showNumeric",
+                "visualtimer.customPresets"
+            ] {
+                defaults.removeObject(forKey: key)
+            }
+        }
+        #endif
+
         let settings = SettingsStore()
         let storeKit = StoreKitManager()
         let alerts = AlertScheduler()
@@ -27,7 +45,6 @@ struct VisualTimerApp: App {
         var openSettingsOnLaunch = false
         #if DEBUG
         var openPaywallOnLaunch = false
-        let args = ProcessInfo.processInfo.arguments
         if let screenIdx = args.firstIndex(of: "--screenshot-screen"),
            args.indices.contains(screenIdx + 1) {
             let screen = args[screenIdx + 1].lowercased()
@@ -104,7 +121,8 @@ struct VisualTimerApp: App {
                         timerStore: timerStore,
                         settingsStore: settingsStore,
                         storeKitManager: storeKitManager,
-                        onOpenSettings: { showingSettings = true }
+                        onOpenSettings: { showingSettings = true },
+                        onOpenPaywall: { showingPaywall = true }
                     )
                 }
                 #else
@@ -120,7 +138,8 @@ struct VisualTimerApp: App {
                         timerStore: timerStore,
                         settingsStore: settingsStore,
                         storeKitManager: storeKitManager,
-                        onOpenSettings: { showingSettings = true }
+                        onOpenSettings: { showingSettings = true },
+                        onOpenPaywall: { showingPaywall = true }
                     )
                 }
                 #endif
@@ -132,6 +151,12 @@ struct VisualTimerApp: App {
                     storeKitManager: storeKitManager,
                     alertScheduler: alertScheduler,
                     timerStore: timerStore
+                )
+            }
+            .sheet(isPresented: $showingPaywall) {
+                ProPaywallSheet(
+                    settingsStore: settingsStore,
+                    storeKitManager: storeKitManager
                 )
             }
             .onChange(of: scenePhase) { _, newPhase in
