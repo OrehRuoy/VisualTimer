@@ -134,6 +134,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO | tee build/unit-tests.log
 
       - name: Run functional UI tests (VisualTimerUITests/FunctionalUITests)
+        env:
+          # Forwarded by xcodebuild into the UI test runner as VISUALTIMER_SKIP_LIVE_STOREKIT_TX.
+          # test05 still runs its paywall smoke checks, then skips only the live Purchase/Restore taps,
+          # which prompt for a real Apple Account on the unsigned CI Simulator. Local Xcode runs omit this.
+          TEST_RUNNER_VISUALTIMER_SKIP_LIVE_STOREKIT_TX: "1"
         run: |
           rm -rf build/UITests.xcresult
           set -o pipefail
@@ -155,9 +160,13 @@ jobs:
           for logf in build/unit-tests.log build/ui-tests.log; do
             if [ -f "$logf" ]; then
               echo "=== $logf ==="
-              grep -E "(Test Case '.*' (passed|failed)|Executed [0-9]+ tests?|Assertion Failure|failed -|exceeded time allowance)" "$logf" || true
+              grep -E "(Test Case '.*' (passed|failed|skipped)|Executed [0-9]+ tests?|Assertion Failure|failed -|exceeded time allowance)" "$logf" || true
             fi
           done
+          if [ -f build/ui-tests.log ]; then
+            echo "=== StoreKit skip / Apple Account checks ==="
+            grep -n -E "VISUALTIMER_SKIP_LIVE_STOREKIT_TX|skipping live StoreKit|Apple Account" build/ui-tests.log || echo "(no skip or Apple Account lines found)"
+          fi
 
       - name: Build generic iphonesimulator app & inspect Release bundle
         if: ${{ !cancelled() }}

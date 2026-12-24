@@ -325,6 +325,31 @@ final class FunctionalUITests: XCTestCase {
 
         waitForPaywallPrice(app: app)
 
+        // Paywall smoke checks always run (including unsigned CI Simulator): buttons are usable.
+        let purchaseButton = app.buttons["pro.purchase.button"]
+        let restoreButton = app.buttons["pro.restore.button"]
+        XCTAssertTrue(purchaseButton.isEnabled, "Purchase button should be enabled on the paywall")
+        XCTAssertTrue(purchaseButton.isHittable, "Purchase button should be tappable on the paywall")
+        XCTAssertTrue(restoreButton.isEnabled, "Restore Purchases button should be enabled on the paywall")
+        XCTAssertTrue(restoreButton.isHittable, "Restore Purchases button should be tappable on the paywall")
+        XCTAssertFalse(
+            app.staticTexts["pro.unlocked.badge"].exists || app.otherElements["pro.unlocked.badge"].exists,
+            "Pro should still be locked before purchase"
+        )
+
+        // On the unsigned CI Simulator a live StoreKit 2 purchase prompts for a real Apple Account,
+        // so CI sets TEST_RUNNER_VISUALTIMER_SKIP_LIVE_STOREKIT_TX=1 (xcodebuild strips the
+        // TEST_RUNNER_ prefix and passes VISUALTIMER_SKIP_LIVE_STOREKIT_TX into the UI test runner).
+        // Only the live Purchase/Restore taps are skipped; local Xcode runs have no flag and run the full flow.
+        let skipLiveTransactions = ProcessInfo.processInfo.environment["VISUALTIMER_SKIP_LIVE_STOREKIT_TX"] == "1"
+        if skipLiveTransactions {
+            print("VISUALTIMER_SKIP_LIVE_STOREKIT_TX=1 reached the UI test runner; paywall smoke assertions passed.")
+        }
+        try XCTSkipIf(
+            skipLiveTransactions,
+            "Paywall smoke checks passed; skipping live StoreKit Purchase/Restore taps (VISUALTIMER_SKIP_LIVE_STOREKIT_TX=1, unsigned CI Simulator)"
+        )
+
         // Tap Unlock Pro — $3.99 and complete real local StoreKit 2 purchase dialog
         app.buttons["pro.purchase.button"].tap()
         confirmStoreKitPurchaseSheet(app: app)
