@@ -58,7 +58,7 @@ final class LiveActivitySanityTests: XCTestCase {
     }
 
     func testTimerActivityAttributesContentStateCodableRoundTrip() throws {
-        let attributes = TimerActivityAttributes(timerID: UUID())
+        _ = TimerActivityAttributes()
         let state = TimerActivityAttributes.ContentState(
             endDate: Date(timeIntervalSince1970: 1_800_000_000),
             totalDuration: 900,
@@ -68,10 +68,6 @@ final class LiveActivitySanityTests: XCTestCase {
             styleID: TimerStyle.teal.rawValue,
             showNumeric: true
         )
-
-        let attrData = try JSONEncoder().encode(attributes)
-        let decodedAttr = try JSONDecoder().decode(TimerActivityAttributes.self, from: attrData)
-        XCTAssertEqual(decodedAttr.timerID, attributes.timerID)
 
         let stateData = try JSONEncoder().encode(state)
         let decodedState = try JSONDecoder().decode(TimerActivityAttributes.ContentState.self, from: stateData)
