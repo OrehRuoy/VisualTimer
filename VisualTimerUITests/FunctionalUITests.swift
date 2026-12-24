@@ -331,7 +331,16 @@ final class FunctionalUITests: XCTestCase {
 
         // Verify unlocked state displays on paywall
         let unlockedBadge = app.staticTexts["pro.unlocked.badge"]
-        XCTAssertTrue(unlockedBadge.waitForExistence(timeout: 15), "Expected Pro unlocked badge after StoreKit 2 purchase")
+        if !unlockedBadge.waitForExistence(timeout: 15) {
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let dump = "APP HIERARCHY:\n\(app.debugDescription)\nSPRINGBOARD HIERARCHY:\n\(springboard.debugDescription)"
+            let attachment = XCTAttachment(string: dump)
+            attachment.name = "post-purchase-hierarchy"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            print("POST_PURCHASE_HIERARCHY_BEGIN\n\(dump)\nPOST_PURCHASE_HIERARCHY_END")
+            XCTFail("Expected Pro unlocked badge after StoreKit 2 purchase")
+        }
 
         // Verify Restore Purchases works cleanly on paywall
         app.buttons["pro.restore.button"].tap()

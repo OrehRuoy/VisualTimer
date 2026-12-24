@@ -55,6 +55,14 @@ jobs:
           fi
           xcodegen generate
 
+      - name: Diagnose StoreKit test configuration & simulator runtimes
+        run: |
+          echo "=== Installed simulator runtimes ==="
+          xcrun simctl list runtimes || true
+          echo "=== StoreKitConfigurationFileReference in generated schemes ==="
+          grep -n -A1 "StoreKitConfigurationFileReference" VisualTimer.xcodeproj/xcshareddata/xcschemes/*.xcscheme || echo "none found"
+          for f in VisualTimer.xcodeproj/xcshareddata/xcschemes/*.xcscheme; do echo "--- $f"; grep -n "Action\|StoreKit" "$f" || true; done
+
       - name: Select available iPhone Simulator
         id: sim
         run: |
@@ -132,6 +140,7 @@ jobs:
           done
 
       - name: Build generic iphonesimulator app & inspect Release bundle
+        if: ${{ !cancelled() }}
         run: |
           xcodebuild build \
             -project VisualTimer.xcodeproj \
