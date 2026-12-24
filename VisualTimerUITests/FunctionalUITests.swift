@@ -8,7 +8,7 @@ final class FunctionalUITests: XCTestCase {
         continueAfterFailure = false
 
         // Deny system permission alerts (Alarms / Notifications) to keep CI deterministic
-        // and also verify live permission-denied fallback behavior without crashing.
+        // and verify live permission-denied fallback behavior without crashing.
         interruptionToken = addUIInterruptionMonitor(withDescription: "System Permissions") { alert in
             let denyButtons = ["Don’t Allow", "Don't Allow", "Not Now"]
             for title in denyButtons {
@@ -95,6 +95,58 @@ final class FunctionalUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pro.restore.button"].exists, "Restore Purchases button missing on paywall")
     }
 
+    private func confirmStoreKitPurchaseSheet(app: XCUIApplication) {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deadline = Date().addingTimeInterval(25)
+        var confirmedPurchase = false
+
+        while Date() < deadline {
+            if app.staticTexts["pro.unlocked.badge"].exists || app.otherElements["pro.unlocked.badge"].exists {
+                break
+            }
+
+            if !confirmedPurchase {
+                for host in [springboard, app] {
+                    for title in ["Purchase", "Buy", "Confirm"] {
+                        let btn = host.buttons[title].firstMatch
+                        if btn.exists && btn.isHittable {
+                            btn.tap()
+                            confirmedPurchase = true
+                            Thread.sleep(forTimeInterval: 1.0)
+                            break
+                        }
+                    }
+                    if confirmedPurchase { break }
+                }
+            }
+
+            for host in [springboard, app] {
+                let okBtn = host.alerts.buttons["OK"].firstMatch
+                if okBtn.exists && okBtn.isHittable {
+                    okBtn.tap()
+                    Thread.sleep(forTimeInterval: 0.8)
+                    break
+                }
+            }
+
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+    }
+
+    private func savePreset(app: XCUIApplication, name: String) {
+        let labelField = app.textFields["setup.label.field"]
+        let saveButton = app.buttons["setup.save_preset.button"]
+        XCTAssertTrue(labelField.waitForExistence(timeout: 5))
+        XCTAssertTrue(saveButton.waitForExistence(timeout: 5))
+        labelField.tap()
+        if let existing = labelField.value as? String, !existing.isEmpty, existing != labelField.placeholderValue {
+            let deleteString = String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count)
+            labelField.typeText(deleteString)
+        }
+        labelField.typeText(name + "\n")
+        saveButton.tap()
+    }
+
     // MARK: - Check 1 & 6: Timer controls (Start, Countdown, Pause, Resume, Reset, Hold to Stop) + permission-denied UI safety
     func test01TimerControlsAndHoldToStopFlow() throws {
         let app = launchApp(resetState: true)
@@ -179,21 +231,9 @@ final class FunctionalUITests: XCTestCase {
         XCTAssertTrue(freeCount.waitForExistence(timeout: 10))
         XCTAssertEqual(freeCount.label, "0/3 custom")
 
-        let labelField = app.textFields["setup.label.field"]
-        let saveButton = app.buttons["setup.save_preset.button"]
-        XCTAssertTrue(labelField.exists)
-        XCTAssertTrue(saveButton.exists)
-
         let presetNames = ["Preset One", "Preset Two", "Preset Three"]
         for (index, name) in presetNames.enumerated() {
-            labelField.tap()
-            if let existing = labelField.value as? String, !existing.isEmpty, existing != labelField.placeholderValue {
-                let deleteString = String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count)
-                labelField.typeText(deleteString)
-            }
-            labelField.typeText(name + "\n")
-            saveButton.tap()
-
+            savePreset(app: app, name: name)
             let expectedCount = "\(index + 1)/3 custom"
             let countPred = NSPredicate(format: "label == %@", expectedCount)
             let exp = expectation(for: countPred, evaluatedWith: freeCount)
@@ -212,11 +252,7 @@ final class FunctionalUITests: XCTestCase {
         }
 
         // Attempting a 4th custom preset must open the Pro paywall rather than silently saving
-        let reloadedField = app.textFields["setup.label.field"]
-        reloadedField.tap()
-        reloadedField.typeText("Preset Four\n")
-        app.buttons["setup.save_preset.button"].tap()
-
+        savePreset(app: app, name: "Preset Four")
         waitForPaywallPrice(app: app)
 
         app.buttons["pro.paywall.done.button"].tap()
@@ -274,5 +310,65 @@ final class FunctionalUITests: XCTestCase {
         let persistedBell = app.buttons["settings.sound.bell"]
         XCTAssertTrue(persistedBell.waitForExistence(timeout: 5))
         XCTAssertEqual(persistedBell.value as? String, "selected", "Selected free sound Classic Bell must persist across relaunch")
+    }
+
+    // MARK: - Check 5: End-to-end local StoreKit 2 purchase, Pro unlock, 4th preset, locked styles/sounds, and Restore Purchases
+    func test05StoreKitPurchaseUnlockAndRestoreFlow() throws {
+        var app = launchApp(resetState: true)
+
+        // Open Settings and trigger Pro paywall via locked style Plum
+        app.buttons["setup.settings.button"].tap()
+        let plumStyle = app.buttons["settings.style.plum"]
+        XCTAssertTrue(plumStyle.waitForExistence(timeout: 10))
+        XCTAssertEqual(plumStyle.value as? String, "locked")
+        plumStyle.tap()
+
+        waitForPaywallPrice(app: app)
+
+        // Tap Unlock Pro — $3.99 and complete real local StoreKit 2 purchase dialog
+        app.buttons["pro.purchase.button"].tap()
+        confirmStoreKitPurchaseSheet(app: app)
+
+        // Verify unlocked state displays on paywall
+        let unlockedBadge = app.staticTexts["pro.unlocked.badge"]
+        XCTAssertTrue(unlockedBadge.waitForExistence(timeout: 15), "Expected Pro unlocked badge after StoreKit 2 purchase")
+
+        // Verify Restore Purchases works cleanly on paywall
+        app.buttons["pro.restore.button"].tap()
+        Thread.sleep(forTimeInterval: 1.0)
+        XCTAssertTrue(unlockedBadge.exists, "Pro must remain unlocked after Restore Purchases")
+
+        app.buttons["pro.paywall.done.button"].tap()
+
+        // Verify previously locked style (Plum) and locked sound (Warm Tone) are now selectable
+        XCTAssertTrue(plumStyle.waitForExistence(timeout: 5))
+        plumStyle.tap()
+        XCTAssertEqual(plumStyle.value as? String, "selected", "Locked style Plum should become selectable after Pro unlock")
+
+        let warmSound = app.buttons["settings.sound.warm"]
+        if !warmSound.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(warmSound.waitForExistence(timeout: 5))
+        warmSound.tap()
+        XCTAssertEqual(warmSound.value as? String, "selected", "Locked sound Warm Tone should become selectable after Pro unlock")
+
+        app.buttons["settings.done.button"].tap()
+
+        // Verify 4th custom preset saves without hitting free cap
+        XCTAssertFalse(app.staticTexts["setup.presets.free_count"].exists, "Free preset cap counter should hide when Pro is unlocked")
+        for i in 1...4 {
+            savePreset(app: app, name: "Pro Preset \(i)")
+        }
+        XCTAssertTrue(app.staticTexts["Pro Preset 4"].waitForExistence(timeout: 5), "4th custom preset must save after Pro unlock")
+
+        // Relaunch WITHOUT --reset-state and verify Pro entitlement + Restore Purchases persist
+        app.terminate()
+        app = launchApp(resetState: false)
+        XCTAssertTrue(app.staticTexts["Pro Preset 4"].waitForExistence(timeout: 10), "4th custom preset must persist across relaunch")
+        app.buttons["setup.settings.button"].tap()
+        let persistedPlum = app.buttons["settings.style.plum"]
+        XCTAssertTrue(persistedPlum.waitForExistence(timeout: 10))
+        XCTAssertEqual(persistedPlum.value as? String, "selected", "Pro style Plum must persist across relaunch")
     }
 }

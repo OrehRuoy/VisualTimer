@@ -66,8 +66,6 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: VisualTimerTests
-      - path: VisualTimer.storekit
-        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.orehruoy.visualtimer.tests
