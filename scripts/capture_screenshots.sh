@@ -111,8 +111,8 @@ while IFS='|' read -r SLUG UDID NAME OS_VER; do
 
   run_timeout 60 xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
 
-  log "Waiting for bootstatus (120s max)..."
-  if ! run_timeout 120 xcrun simctl bootstatus "$UDID" -b; then
+  log "Waiting for bootstatus (420s max)..."
+  if ! run_timeout 420 xcrun simctl bootstatus "$UDID" -b; then
     log "bootstatus timed out or returned non-zero; checking simulator state..."
     xcrun simctl list devices | grep "$UDID" || true
   fi
@@ -141,7 +141,7 @@ while IFS='|' read -r SLUG UDID NAME OS_VER; do
 
       log "Launching $SCREEN ($LOC) on $SLUG..."
       run_timeout 15 xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
-      run_timeout 30 xcrun simctl launch "$UDID" "$BUNDLE_ID"         -AppleLanguages "($APPLE_LANG)"         -AppleLocale "$LOC"         --screenshot-screen "$SCREEN"         --screenshot-seconds 1500         --screenshot-elapsed 450         --screenshot-preset-index 2 >/dev/null
+      run_timeout 60 xcrun simctl launch "$UDID" "$BUNDLE_ID"         -AppleLanguages "($APPLE_LANG)"         -AppleLocale "$LOC"         --screenshot-screen "$SCREEN"         --screenshot-seconds 1500         --screenshot-elapsed 450         --screenshot-preset-index 2 >/dev/null
 
       sleep 4
       log "Capturing $OUT_PNG..."
