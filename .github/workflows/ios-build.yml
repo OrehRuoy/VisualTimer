@@ -15,9 +15,14 @@ on:
           - macos-26
           - macos-26-intel
 
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     runs-on: ${{ github.event.inputs.runner || 'macos-26' }}
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,16 +32,10 @@ jobs:
         run: |
           echo "=== macOS ==="
           sw_vers
-          echo "=== Installed Xcodes ==="
-          ls -d /Applications/Xcode*.app || true
           echo "=== Active Xcode ==="
           xcodebuild -version
-          echo "=== Available SDKs ==="
-          xcodebuild -showsdks
           SIM_SDK_PATH="$(xcrun --sdk iphonesimulator --show-sdk-path)"
           IOS_SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
-          echo "iphonesimulator SDK: $SIM_SDK_PATH"
-          echo "iphoneos SDK: $IOS_SDK_PATH"
           if [ -d "$SIM_SDK_PATH/System/Library/Frameworks/AlarmKit.framework" ] || [ -d "$IOS_SDK_PATH/System/Library/Frameworks/AlarmKit.framework" ]; then
             ALARMKIT_SDK="YES"
           else
@@ -47,8 +46,7 @@ jobs:
           echo "xcode_ver=$(xcodebuild -version | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
 
       - name: Run project & localization verification
-        run: |
-          python3 scripts/verify_project.py
+        run: python3 scripts/verify_project.py
 
       - name: Install XcodeGen & generate Xcode project
         run: |
@@ -81,29 +79,57 @@ jobs:
           )"
           echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
 
-      - name: Build & run unit + functional UI tests (iOS Simulator, unsigned)
+      - name: Build for testing (iOS Simulator, unsigned)
         run: |
-          rm -rf build/TestResults.xcresult
-          set -o pipefail
-          xcodebuild test \
+          mkdir -p build
+          xcodebuild build-for-testing \
             -project VisualTimer.xcodeproj \
             -scheme VisualTimer \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build/DerivedData \
-            -resultBundlePath build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Run unit tests (VisualTimerTests)
+        run: |
+          rm -rf build/UnitTests.xcresult
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project VisualTimer.xcodeproj \
+            -scheme VisualTimer \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/UnitTests.xcresult \
             -only-testing:VisualTimerTests \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 60 \
+            -maximum-test-execution-time-allowance 90 \
+            CODE_SIGNING_ALLOWED=NO | tee build/unit-tests.log
+
+      - name: Run functional UI tests (VisualTimerUITests/FunctionalUITests)
+        run: |
+          rm -rf build/UITests.xcresult
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project VisualTimer.xcodeproj \
+            -scheme VisualTimer \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/UITests.xcresult \
             -only-testing:VisualTimerUITests/FunctionalUITests \
-            CODE_SIGNING_ALLOWED=NO | tee build/xcodebuild-test.log
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 90 \
+            -maximum-test-execution-time-allowance 120 \
+            CODE_SIGNING_ALLOWED=NO | tee build/ui-tests.log
 
       - name: Print per-test summary
         if: always()
         run: |
-          if [ -f build/xcodebuild-test.log ]; then
-            echo "=== Executed Test Cases ==="
-            grep -E "Test Case '.*' (passed|failed)" build/xcodebuild-test.log || true
-            echo "=== Test Suite Summary ==="
-            grep -E "Executed [0-9]+ tests?" build/xcodebuild-test.log || true
-          fi
+          for logf in build/unit-tests.log build/ui-tests.log; do
+            if [ -f "$logf" ]; then
+              echo "=== $logf ==="
+              grep -E "(Test Case '.*' (passed|failed)|Executed [0-9]+ tests?|Assertion Failure|failed -|exceeded time allowance)" "$logf" || true
+            fi
+          done
 
       - name: Build generic iphonesimulator app & inspect Release bundle
         run: |
