@@ -252,7 +252,7 @@ private struct HighlightsScreenshotView: View {
                                 bodyKey: "highlights.silent_alerts.body"
                             )
                             highlightRow(
-                                icon: "hand.raised.shield.fill",
+                                icon: "lock.shield.fill",
                                 titleKey: "highlights.private.title",
                                 bodyKey: "highlights.private.body"
                             )
