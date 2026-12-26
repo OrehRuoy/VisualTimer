@@ -150,7 +150,7 @@ final class FunctionalUITests: XCTestCase {
     // MARK: - Check 1 & 6: Timer controls (Start, Countdown, Pause, Resume, Reset, Hold to Stop) + permission-denied UI safety
     func test01TimerControlsAndHoldToStopFlow() throws {
         let app = launchApp(resetState: true)
-        setSetupDuration(app: app, minutes: "00", seconds: "15")
+        setSetupDuration(app: app, minutes: "00", seconds: "45")
 
         let startButton = app.buttons["setup.start.button"]
         XCTAssertTrue(startButton.waitForExistence(timeout: 5))
@@ -199,7 +199,7 @@ final class FunctionalUITests: XCTestCase {
         resetButton.tap()
         Thread.sleep(forTimeInterval: 0.4)
         let resetSeconds = try XCTUnwrap(parseSeconds(countdown.label))
-        XCTAssertGreaterThanOrEqual(resetSeconds, 13, "Reset should restore initial 15s duration, got \(resetSeconds)")
+        XCTAssertGreaterThanOrEqual(resetSeconds, 40, "Reset should restore initial 45s duration, got \(resetSeconds)")
 
         // Hold to Stop: quick tap must NOT stop timer
         let holdToStop = app.buttons["running.hold_to_stop.button"]
