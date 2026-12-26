@@ -145,18 +145,11 @@ public struct LiveAlarmKitClient: AlarmKitClient {
     ) async -> Bool {
         #if canImport(AlarmKit)
         if #available(iOS 26, *) {
-            let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
-
-            let alertTitle: LocalizedStringResource = trimmedLabel.isEmpty
-                ? LocalizedStringResource("alert.times_up")
-                : LocalizedStringResource("\(trimmedLabel)")
-
-            let countdownTitle: LocalizedStringResource = trimmedLabel.isEmpty
-                ? LocalizedStringResource("app.name")
-                : LocalizedStringResource("\(trimmedLabel)")
+            let alertTitle = AlertStrings.alarmTitleResource(label: label)
+            let countdownTitle = AlertStrings.alarmCountdownTitleResource(label: label)
 
             let stopButton = AlarmButton(
-                text: LocalizedStringResource("alert.done"),
+                text: AlertStrings.alarmStopButtonResource(),
                 textColor: .white,
                 systemImageName: "checkmark"
             )
@@ -399,11 +392,8 @@ public final class AlertScheduler: ObservableObject {
         soundEnabled: Bool
     ) async -> Bool {
         let content = UNMutableNotificationContent()
-        let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        content.title = String(localized: "alert.times_up")
-        content.body = trimmedLabel.isEmpty
-            ? String(localized: "alert.notification_body_default")
-            : trimmedLabel
+        content.title = AlertStrings.notificationTitle()
+        content.body = AlertStrings.notificationBody(label: label)
         content.interruptionLevel = .timeSensitive
         if soundEnabled {
             content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: sound.fileName))

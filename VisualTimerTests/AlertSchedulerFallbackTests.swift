@@ -110,6 +110,10 @@ final class AlertSchedulerFallbackTests: XCTestCase {
         XCTAssertEqual(scheduler.notificationStatus, .authorized)
         XCTAssertEqual(notifClient.addedRequests.count, 1)
         XCTAssertEqual(notifClient.addedRequests.first?.content.interruptionLevel, .timeSensitive)
+        let title = notifClient.addedRequests.first?.content.title ?? ""
+        XCTAssertFalse(title.isEmpty)
+        XCTAssertNotEqual(title, "alert.times_up")
+        XCTAssertFalse(title.contains("alert."))
         XCTAssertEqual(notifClient.addedRequests.first?.content.body, "Tea Steep")
         XCTAssertNotNil(notifClient.addedRequests.first?.content.sound)
     }

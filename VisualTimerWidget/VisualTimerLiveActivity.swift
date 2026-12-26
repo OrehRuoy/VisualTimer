@@ -76,7 +76,7 @@ struct VisualTimerLiveActivity: Widget {
                     .font(.headline)
                     .lineLimit(1)
                 if state.isPaused {
-                    Text("widget.paused")
+                    Text(AlertStrings.widgetPausedLabel())
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -126,7 +126,6 @@ struct VisualTimerLiveActivity: Widget {
     }
 
     private func displayLabel(for state: TimerActivityAttributes.ContentState) -> String {
-        let trimmed = state.label.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? String(localized: "app.name") : trimmed
+        AlertStrings.alarmCountdownTitle(label: state.label)
     }
 }
