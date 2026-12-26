@@ -167,10 +167,21 @@ final class FunctionalUITests: XCTestCase {
         XCTAssertLessThan(tickedSeconds, initialSeconds, "Countdown should decrease while running (\(initialSeconds) -> \(tickedSeconds))")
 
         // Pause: countdown must stop advancing
+        dismissSpringBoardAlertIfPresent()
         let pauseResumeButton = app.buttons["running.pause_resume.button"]
-        XCTAssertTrue(pauseResumeButton.exists)
+        XCTAssertTrue(pauseResumeButton.waitForExistence(timeout: 5))
         pauseResumeButton.tap()
-        Thread.sleep(forTimeInterval: 0.4)
+        let becameResume = NSPredicate(format: "label == 'Resume'")
+        if XCTWaiter.wait(for: [expectation(for: becameResume, evaluatedWith: pauseResumeButton)], timeout: 5) != .completed {
+            dismissSpringBoardAlertIfPresent()
+            pauseResumeButton.tap()
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [expectation(for: becameResume, evaluatedWith: pauseResumeButton)], timeout: 5),
+                .completed,
+                "Pause button did not transition to Resume"
+            )
+        }
+        Thread.sleep(forTimeInterval: 0.5)
         let pausedValue = countdown.label
         Thread.sleep(forTimeInterval: 2.0)
         XCTAssertEqual(countdown.label, pausedValue, "Countdown must not advance while paused")
