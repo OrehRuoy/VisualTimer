@@ -11,6 +11,9 @@ on:
       - "VisualTimer.storekit"
       - "VisualTimer/VisualTimerApp.swift"
       - "VisualTimer/Stores/TimerStore.swift"
+      - "Shared/**"
+      - "VisualTimer/Views/**"
+      - "VisualTimer/Resources/**"
       - "VisualTimerUITests/**"
   workflow_dispatch:
     inputs:

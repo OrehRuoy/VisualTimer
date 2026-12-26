@@ -13,6 +13,7 @@ struct VisualTimerApp: App {
     @State private var showingPaywall = false
     #if DEBUG
     private let screenshotPaywallMode: Bool
+    private let screenshotHighlightsMode: Bool
     #endif
 
     init() {
@@ -45,6 +46,7 @@ struct VisualTimerApp: App {
         var openSettingsOnLaunch = false
         #if DEBUG
         var openPaywallOnLaunch = false
+        var openHighlightsOnLaunch = false
         if let screenIdx = args.firstIndex(of: "--screenshot-screen"),
            args.indices.contains(screenIdx + 1) {
             let screen = args[screenIdx + 1].lowercased()
@@ -88,9 +90,12 @@ struct VisualTimerApp: App {
                 openSettingsOnLaunch = true
             } else if screen == "paywall" {
                 openPaywallOnLaunch = true
+            } else if screen == "highlights" {
+                openHighlightsOnLaunch = true
             }
         }
         self.screenshotPaywallMode = openPaywallOnLaunch
+        self.screenshotHighlightsMode = openHighlightsOnLaunch
         #endif
 
         _settingsStore = StateObject(wrappedValue: settings)
@@ -104,7 +109,12 @@ struct VisualTimerApp: App {
         WindowGroup {
             Group {
                 #if DEBUG
-                if screenshotPaywallMode {
+                if screenshotHighlightsMode {
+                    HighlightsScreenshotView(
+                        settingsStore: settingsStore,
+                        storeKitManager: storeKitManager
+                    )
+                } else if screenshotPaywallMode {
                     PaywallScreenshotView(
                         settingsStore: settingsStore,
                         storeKitManager: storeKitManager
@@ -169,6 +179,130 @@ struct VisualTimerApp: App {
 }
 
 #if DEBUG
+private struct HighlightsScreenshotView: View {
+    @ObservedObject var settingsStore: SettingsStore
+    @ObservedObject var storeKitManager: StoreKitManager
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var activeStyle: TimerStyle {
+        settingsStore.resolvedStyle(isProUnlocked: storeKitManager.isProUnlocked)
+    }
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 18) {
+                        VisualDiscView(progress: 0.70, style: activeStyle, showNumerals: false)
+                            .frame(maxWidth: 148, maxHeight: 148)
+                            .padding(.top, 8)
+                            .accessibilityHidden(true)
+
+                        VStack(spacing: 6) {
+                            Text("highlights.title")
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(PrecisionTheme.primaryInk)
+                                .multilineTextAlignment(.center)
+                            Text("highlights.subtitle")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(PrecisionTheme.mutedInk)
+                                .multilineTextAlignment(.center)
+                        }
+                        .padding(.horizontal, 8)
+
+                        // Lock Screen / Live Activity preview card
+                        HStack(spacing: 14) {
+                            VisualDiscView(progress: 0.70, style: activeStyle, showTicks: false, showNumerals: false)
+                                .frame(width: 54, height: 54)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("preset.starter.deep_work")
+                                    .font(.headline.weight(.bold))
+                                    .foregroundStyle(.white)
+                                Text(String(format: String(localized: "running.of_total_format"), "25:00"))
+                                    .font(.caption.weight(.medium))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white.opacity(0.72))
+                            }
+
+                            Spacer()
+
+                            Text("17:30")
+                                .font(.system(size: 30, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 16)
+                        .background(
+                            Color(red: 0.137, green: 0.129, blue: 0.118),
+                            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        )
+                        .shadow(color: Color.black.opacity(0.14), radius: 10, x: 0, y: 4)
+
+                        VStack(spacing: 10) {
+                            highlightRow(
+                                icon: "platter.filled.top.and.arrow.up.iphone",
+                                titleKey: "highlights.live_activity.title",
+                                bodyKey: "highlights.live_activity.body"
+                            )
+                            highlightRow(
+                                icon: "bell.badge.fill",
+                                titleKey: "highlights.silent_alerts.title",
+                                bodyKey: "highlights.silent_alerts.body"
+                            )
+                            highlightRow(
+                                icon: "hand.raised.shield.fill",
+                                titleKey: "highlights.private.title",
+                                bodyKey: "highlights.private.body"
+                            )
+                        }
+                    }
+                    .frame(maxWidth: horizontalSizeClass == .regular ? 520 : .infinity)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: .infinity)
+                    .frame(
+                        minHeight: proxy.size.height,
+                        alignment: horizontalSizeClass == .regular ? .center : .top
+                    )
+                }
+            }
+            .background(PrecisionTheme.background.ignoresSafeArea())
+            .navigationTitle(Text(verbatim: ""))
+            .navigationBarTitleDisplayMode(.inline)
+            .accessibilityIdentifier("highlights.screen")
+        }
+    }
+
+    private func highlightRow(icon: String, titleKey: LocalizedStringKey, bodyKey: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(activeStyle.accentColor.opacity(0.12))
+                    .frame(width: 40, height: 40)
+                Image(systemName: icon)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(activeStyle.accentColor)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(titleKey)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(PrecisionTheme.primaryInk)
+                Text(bodyKey)
+                    .font(.footnote)
+                    .foregroundStyle(PrecisionTheme.mutedInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .precisionCard(cornerRadius: 16)
+    }
+}
+
 private struct PaywallScreenshotView: View {
     @ObservedObject var settingsStore: SettingsStore
     @ObservedObject var storeKitManager: StoreKitManager
@@ -194,7 +328,7 @@ private struct PaywallScreenshotView: View {
                         )
                 }
             }
-            // Screenshot-only paywall: keep the bar blank so "Settings" never sits above "Visual Timer Pro".
+            .background(PrecisionTheme.background.ignoresSafeArea())
             .navigationTitle(Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
             .task {
@@ -260,7 +394,7 @@ private struct PaywallScreenshotView: View {
                 .padding(.top, 4)
             }
             .padding(18)
-            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+            .precisionCard(cornerRadius: 18)
         }
     }
 }

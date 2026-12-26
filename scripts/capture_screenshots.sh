@@ -138,7 +138,7 @@ if not manifest_path.exists():
     sys.exit(f"ERROR: manifest.json not found in {export_dir}")
 
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-expected = {"01-setup", "02-running", "03-settings", "04-paywall"}
+expected = {"01-setup", "02-running", "03-settings", "04-highlights"}
 found = set()
 
 for test_entry in manifest:

@@ -30,7 +30,7 @@ public enum TimerStyle: String, CaseIterable, Identifiable, Codable, Sendable {
     public var accentColor: Color {
         switch self {
         case .coral:
-            return Color(red: 0.910, green: 0.365, blue: 0.290)
+            return Color(red: 0.886, green: 0.333, blue: 0.247) // #E2553F
         case .teal:
             return Color(red: 0.098, green: 0.569, blue: 0.553)
         case .slate:
@@ -44,8 +44,42 @@ public enum TimerStyle: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    public var wedgeHighlightColor: Color {
+        switch self {
+        case .coral:
+            return Color(red: 0.941, green: 0.439, blue: 0.361) // #F0705C
+        case .teal:
+            return Color(red: 0.165, green: 0.663, blue: 0.643)
+        case .slate:
+            return Color(red: 0.349, green: 0.475, blue: 0.624)
+        case .sage:
+            return Color(red: 0.427, green: 0.643, blue: 0.502)
+        case .amber:
+            return Color(red: 0.918, green: 0.631, blue: 0.235)
+        case .plum:
+            return Color(red: 0.612, green: 0.384, blue: 0.675)
+        }
+    }
+
+    public var wedgeDeepColor: Color {
+        switch self {
+        case .coral:
+            return Color(red: 0.871, green: 0.314, blue: 0.239) // #DE503D
+        case .teal:
+            return Color(red: 0.075, green: 0.490, blue: 0.475)
+        case .slate:
+            return Color(red: 0.220, green: 0.325, blue: 0.455)
+        case .sage:
+            return Color(red: 0.286, green: 0.478, blue: 0.353)
+        case .amber:
+            return Color(red: 0.784, green: 0.471, blue: 0.106)
+        case .plum:
+            return Color(red: 0.443, green: 0.243, blue: 0.506)
+        }
+    }
+
     public var trackColor: Color {
-        accentColor.opacity(0.16)
+        accentColor.opacity(0.14)
     }
 
     public var softSurfaceColor: Color {

@@ -16,10 +16,11 @@ struct RunningView: View {
                 let remaining = timerStore.currentRemaining(at: context.date)
                 let progress = TimerMath.progress(remaining: remaining, total: timerStore.totalDuration)
 
-                VStack(spacing: 20) {
+                VStack(spacing: 16) {
                     if !timerStore.activeLabel.isEmpty {
                         Text(timerStore.activeLabel)
-                            .font(.title3.weight(.semibold))
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(PrecisionTheme.primaryInk)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
                             .padding(.horizontal, 24)
@@ -29,8 +30,8 @@ struct RunningView: View {
 
                     Spacer(minLength: 4)
 
-                    VisualDiscView(progress: progress, style: activeStyle)
-                        .frame(maxWidth: 340, maxHeight: 340)
+                    VisualDiscView(progress: progress, style: activeStyle, showNumerals: true)
+                        .frame(maxWidth: 336, maxHeight: 336)
                         .padding(.horizontal, 20)
                         .accessibilityLabel(Text(TimerMath.format(remaining)))
 
@@ -40,15 +41,24 @@ struct RunningView: View {
                             .foregroundStyle(activeStyle.accentColor)
                             .accessibilityIdentifier("running.times_up.text")
                     } else if settingsStore.showNumeric {
-                        Text(TimerMath.format(remaining))
-                            .font(.system(size: 48, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .accessibilityIdentifier("running.countdown.text")
+                        VStack(spacing: 4) {
+                            Text(TimerMath.format(remaining))
+                                .font(.system(size: 56, weight: .medium, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(PrecisionTheme.primaryInk)
+                                .contentTransition(.numericText())
+                                .accessibilityIdentifier("running.countdown.text")
+
+                            Text(String(format: String(localized: "running.of_total_format"), TimerMath.format(timerStore.totalDuration)))
+                                .font(.subheadline.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(PrecisionTheme.mutedInk)
+                                .accessibilityIdentifier("running.of_total.text")
+                        }
                     } else {
                         Text("running.numeric_hidden")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(PrecisionTheme.mutedInk)
                     }
 
                     Spacer(minLength: 4)
@@ -57,6 +67,7 @@ struct RunningView: View {
                 }
                 .padding(.vertical, 16)
             }
+            .background(PrecisionTheme.background.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -87,28 +98,29 @@ struct RunningView: View {
                         .foregroundStyle(.orange)
                     Text(LocalizedStringKey(timerStore.activeAlertMode == .localNotification ? "running.fallback_silent_notice" : "running.no_permission_notice"))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PrecisionTheme.mutedInk)
                         .multilineTextAlignment(.leading)
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                .padding(.horizontal, 16)
-                .accessibilityIdentifier("running.alert_banner")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .precisionCard(cornerRadius: 12)
+                .padding(.horizontal, 20)
             }
 
-            if timerStore.liveActivityCappedOverEightHours {
+            if timerStore.liveActivityCapNoticeVisible {
                 HStack(spacing: 8) {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
+                    Image(systemName: "clock.badge.exclamationmark")
+                        .foregroundStyle(activeStyle.accentColor)
                     Text("running.live_activity_cap_notice")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PrecisionTheme.mutedInk)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .precisionCard(cornerRadius: 12)
+                .padding(.horizontal, 20)
             }
         }
     }
@@ -116,27 +128,37 @@ struct RunningView: View {
     @ViewBuilder
     private var controlsBar: some View {
         if timerStore.phase == .finished {
-            HStack(spacing: 12) {
+            VStack(spacing: 12) {
                 Button {
                     timerStore.reset()
                 } label: {
                     Label("running.restart", systemImage: "arrow.counterclockwise")
-                        .font(.headline)
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 15)
+                        .background(
+                            activeStyle.accentColor,
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        )
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("running.restart.button")
 
                 Button {
                     timerStore.stop()
                 } label: {
-                    Label("alert.done", systemImage: "checkmark")
-                        .font(.headline)
+                    Text("alert.done")
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(PrecisionTheme.primaryInk)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 14)
+                        .background(
+                            PrecisionTheme.secondaryButtonFill,
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        )
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("running.done.button")
             }
             .padding(.horizontal, 20)
@@ -147,11 +169,16 @@ struct RunningView: View {
                         timerStore.reset()
                     } label: {
                         Label("running.reset", systemImage: "arrow.counterclockwise")
-                            .font(.headline)
+                            .font(.headline.weight(.semibold))
+                            .foregroundStyle(activeStyle.accentColor)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, 15)
+                            .background(
+                                PrecisionTheme.secondaryButtonFill,
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            )
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("running.reset.button")
 
                     Button {
@@ -165,20 +192,33 @@ struct RunningView: View {
                             LocalizedStringKey(timerStore.phase == .running ? "running.pause" : "running.resume"),
                             systemImage: timerStore.phase == .running ? "pause.fill" : "play.fill"
                         )
-                        .font(.headline)
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 15)
+                        .background(
+                            activeStyle.accentColor,
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        )
+                        .shadow(color: activeStyle.accentColor.opacity(0.22), radius: 8, x: 0, y: 4)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("running.pause_resume.button")
                 }
 
                 Text("running.hold_to_stop")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(PrecisionTheme.holdStopForeground)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                    .padding(.vertical, 12)
+                    .background(
+                        PrecisionTheme.holdStopBackground,
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(PrecisionTheme.holdStopBorder, lineWidth: 1)
+                    )
                     .onLongPressGesture(minimumDuration: 0.6) {
                         timerStore.stop()
                     }

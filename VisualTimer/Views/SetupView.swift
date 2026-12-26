@@ -27,10 +27,10 @@ struct SetupView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
-                    VisualDiscView(progress: canStart ? 0.72 : 0.0, style: activeStyle)
+                VStack(spacing: 14) {
+                    VisualDiscView(progress: canStart ? 0.72 : 0.0, style: activeStyle, showNumerals: false)
                         .frame(maxWidth: 168, maxHeight: 168)
-                        .padding(.top, 4)
+                        .padding(.top, 2)
                         .accessibilityHidden(true)
 
                     durationPickerCard
@@ -40,8 +40,9 @@ struct SetupView: View {
                     presetsSection
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 100)
+                .padding(.bottom, 96)
             }
+            .background(PrecisionTheme.background.ignoresSafeArea())
             .navigationTitle(Text("app.name"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -60,10 +61,9 @@ struct SetupView: View {
     }
 
     private var durationPickerCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("setup.duration.title")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .precisionSectionLabel()
 
             HStack(spacing: 0) {
                 unitWheel(
@@ -85,10 +85,11 @@ struct SetupView: View {
                     identifier: "setup.seconds.picker"
                 )
             }
-            .frame(height: 132)
+            .frame(height: 124)
         }
-        .padding(14)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .precisionCard(cornerRadius: 16)
     }
 
     private func unitWheel(
@@ -101,6 +102,7 @@ struct SetupView: View {
             Picker(unitKey, selection: selection) {
                 ForEach(range, id: \.self) { value in
                     Text(String(format: "%02d", value))
+                        .font(.system(.title3, design: .rounded))
                         .monospacedDigit()
                         .tag(value)
                 }
@@ -110,47 +112,82 @@ struct SetupView: View {
             .accessibilityIdentifier(identifier)
 
             Text(unitKey)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(PrecisionTheme.mutedInk)
         }
         .frame(maxWidth: .infinity)
     }
 
     private var labelAndSaveCard: some View {
-        HStack(spacing: 10) {
-            TextField(String(localized: "setup.label.placeholder"), text: $label)
-                .textFieldStyle(.plain)
-                .submitLabel(.done)
-                .accessibilityIdentifier("setup.label.field")
-
-            Button {
-                saveCurrentAsPreset()
-            } label: {
-                Label("setup.save_preset", systemImage: settingsStore.canAddCustomPreset(isProUnlocked: storeKitManager.isProUnlocked) ? "bookmark.fill" : "lock.fill")
-                    .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("setup.label.title")
+                    .precisionSectionLabel()
+                Spacer()
+                Text("setup.label.optional")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(PrecisionTheme.mutedInk)
             }
-            .buttonStyle(.bordered)
-            .disabled(!canStart)
-            .accessibilityIdentifier("setup.save_preset.button")
+
+            HStack(spacing: 10) {
+                TextField(String(localized: "setup.label.short_placeholder"), text: $label)
+                    .textFieldStyle(.plain)
+                    .submitLabel(.done)
+                    .padding(.horizontal, 12)
+                    .frame(height: 40)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        PrecisionTheme.fieldBackground,
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(PrecisionTheme.fieldBorder, lineWidth: 1)
+                    )
+                    .accessibilityIdentifier("setup.label.field")
+
+                Button {
+                    saveCurrentAsPreset()
+                } label: {
+                    Label(
+                        "setup.save_preset",
+                        systemImage: settingsStore.canAddCustomPreset(isProUnlocked: storeKitManager.isProUnlocked) ? "bookmark.fill" : "lock.fill"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .frame(height: 40)
+                    .background(
+                        activeStyle.accentColor.opacity(0.12),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
+                    .foregroundStyle(activeStyle.accentColor)
+                }
+                .buttonStyle(.plain)
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(!canStart)
+                .opacity(canStart ? 1.0 : 0.45)
+                .accessibilityIdentifier("setup.save_preset.button")
+            }
         }
-        .padding(14)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .precisionCard(cornerRadius: 16)
     }
 
     private var presetsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("setup.presets.title")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .precisionSectionLabel()
                 Spacer()
                 if !storeKitManager.isProUnlocked {
                     Text(String(format: String(localized: "setup.presets.free_count_format"), settingsStore.customPresets.count, SettingsStore.freeCustomPresetLimit))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(PrecisionTheme.mutedInk)
                         .accessibilityIdentifier("setup.presets.free_count")
                 }
             }
+            .padding(.horizontal, 4)
 
             if !settingsStore.customPresets.isEmpty {
                 VStack(spacing: 8) {
@@ -177,12 +214,12 @@ struct SetupView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(preset.displayLabel.isEmpty ? String(localized: "setup.preset.untitled") : preset.displayLabel)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(PrecisionTheme.primaryInk)
                 Text(preset.formattedDuration)
-                    .font(.caption)
+                    .font(.caption.weight(.medium))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PrecisionTheme.mutedInk)
             }
 
             Spacer()
@@ -193,16 +230,20 @@ struct SetupView: View {
                 } label: {
                     Image(systemName: "trash")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PrecisionTheme.mutedInk)
                         .padding(6)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("setup.delete_preset"))
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PrecisionTheme.mutedInk.opacity(0.6))
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .precisionCard(cornerRadius: 14)
         .contentShape(Rectangle())
         .onTapGesture {
             applyPreset(preset)
@@ -211,22 +252,32 @@ struct SetupView: View {
 
     private var startButtonBar: some View {
         VStack(spacing: 0) {
-            Divider()
+            Rectangle()
+                .fill(PrecisionTheme.hairline)
+                .frame(height: 1)
+
             Button {
                 timerStore.start(duration: TimeInterval(selectedTotalSeconds), label: label)
             } label: {
                 Text("setup.start")
-                    .font(.headline)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
+                    .padding(.vertical, 15)
+                    .background(
+                        activeStyle.accentColor,
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    )
+                    .shadow(color: activeStyle.accentColor.opacity(0.24), radius: 8, x: 0, y: 4)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.plain)
             .disabled(!canStart)
+            .opacity(canStart ? 1.0 : 0.45)
             .accessibilityIdentifier("setup.start.button")
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .background(.ultraThinMaterial)
+        .background(PrecisionTheme.background)
     }
 
     private func applyPreset(_ preset: TimerPreset) {

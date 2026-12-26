@@ -11,6 +11,8 @@ struct SettingsView: View {
 
     @State private var showingPaywall = false
 
+    private let compactInsets = EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16)
+
     var body: some View {
         NavigationStack {
             List {
@@ -20,6 +22,11 @@ struct SettingsView: View {
                 permissionsSection
                 proUnlockSection
             }
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(.compact)
+            .environment(\.defaultMinListRowHeight, 40)
+            .scrollContentBackground(.hidden)
+            .background(PrecisionTheme.background.ignoresSafeArea())
             .navigationTitle(Text("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -43,7 +50,7 @@ struct SettingsView: View {
     }
 
     private var visualStylesSection: some View {
-        Section(header: Text("settings.section.styles")) {
+        Section {
             ForEach(TimerStyle.allCases) { style in
                 let locked = style.isPro && !storeKitManager.isProUnlocked
                 let selected = settingsStore.resolvedStyle(isProUnlocked: storeKitManager.isProUnlocked) == style
@@ -57,82 +64,105 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Circle()
                             .fill(style.accentColor)
-                            .frame(width: 24, height: 24)
+                            .frame(width: 22, height: 22)
+                            .opacity(locked ? 0.65 : 1.0)
                         Text(style.localizedName)
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(locked ? PrecisionTheme.mutedInk : PrecisionTheme.primaryInk)
                         Spacer()
                         if locked {
                             Image(systemName: "lock.fill")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(PrecisionTheme.mutedInk)
                         } else if selected {
                             Image(systemName: "checkmark")
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(style.accentColor)
                         }
                     }
                 }
+                .listRowInsets(compactInsets)
+                .listRowBackground(PrecisionTheme.cardSurface)
                 .accessibilityIdentifier("settings.style.\(style.rawValue)")
                 .accessibilityValue(selected ? "selected" : (locked ? "locked" : "unselected"))
             }
+        } header: {
+            Text("settings.section.styles")
+                .precisionSectionLabel()
         }
     }
 
     private var endSoundsSection: some View {
-        Section(header: Text("settings.section.sounds")) {
+        Section {
             ForEach(AlarmSoundOption.allCases) { sound in
                 let locked = sound.isPro && !storeKitManager.isProUnlocked
                 let selected = settingsStore.resolvedSound(isProUnlocked: storeKitManager.isProUnlocked) == sound
-                HStack(spacing: 12) {
-                    Button {
-                        timerStore.previewSound(sound)
+                Button {
+                    timerStore.previewSound(sound)
+                    if locked {
+                        showingPaywall = true
+                    } else {
+                        settingsStore.selectedSoundID = sound.rawValue
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "speaker.wave.2")
+                            .foregroundStyle(PrecisionTheme.mutedInk)
+                            .opacity(locked ? 0.65 : 1.0)
+                        Text(sound.localizedName)
+                            .foregroundStyle(locked ? PrecisionTheme.mutedInk : PrecisionTheme.primaryInk)
+                        Spacer()
                         if locked {
-                            showingPaywall = true
-                        } else {
-                            settingsStore.selectedSoundID = sound.rawValue
-                        }
-                    } label: {
-                        HStack {
-                            Image(systemName: "speaker.wave.2")
-                                .foregroundStyle(.secondary)
-                            Text(sound.localizedName)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if locked {
-                                Image(systemName: "lock.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else if selected {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(.tint)
-                            }
+                            Image(systemName: "lock.fill")
+                                .font(.caption)
+                                .foregroundStyle(PrecisionTheme.mutedInk)
+                        } else if selected {
+                            Image(systemName: "checkmark")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.tint)
                         }
                     }
-                    .accessibilityIdentifier("settings.sound.\(sound.rawValue)")
-                    .accessibilityValue(selected ? "selected" : (locked ? "locked" : "unselected"))
                 }
+                .listRowInsets(compactInsets)
+                .listRowBackground(PrecisionTheme.cardSurface)
+                .accessibilityIdentifier("settings.sound.\(sound.rawValue)")
+                .accessibilityValue(selected ? "selected" : (locked ? "locked" : "unselected"))
             }
+        } header: {
+            Text("settings.section.sounds")
+                .precisionSectionLabel()
         }
     }
 
     private var preferencesSection: some View {
-        Section(header: Text("settings.section.preferences")) {
+        Section {
             Toggle(isOn: $settingsStore.soundEnabled) {
                 Text("settings.sound_enabled")
+                    .foregroundStyle(PrecisionTheme.primaryInk)
             }
+            .listRowInsets(compactInsets)
+            .listRowBackground(PrecisionTheme.cardSurface)
+
             Toggle(isOn: $settingsStore.hapticsEnabled) {
                 Text("settings.haptics_enabled")
+                    .foregroundStyle(PrecisionTheme.primaryInk)
             }
+            .listRowInsets(compactInsets)
+            .listRowBackground(PrecisionTheme.cardSurface)
+
             Toggle(isOn: $settingsStore.showNumeric) {
                 Text("settings.show_numeric")
+                    .foregroundStyle(PrecisionTheme.primaryInk)
             }
+            .listRowInsets(compactInsets)
+            .listRowBackground(PrecisionTheme.cardSurface)
+        } header: {
+            Text("settings.section.preferences")
+                .precisionSectionLabel()
         }
     }
 
     private var permissionsSection: some View {
-        Section(
-            header: Text("settings.section.alerts"),
-            footer: Text("settings.alerts.footer")
-        ) {
+        Section {
             if alertScheduler.isAlarmKitSupportedOnDevice {
                 HStack {
                     Text("settings.alarmkit.label")
@@ -140,6 +170,8 @@ struct SettingsView: View {
                     Text(alarmKitStatusKey)
                         .foregroundStyle(alertScheduler.alarmKitStatus == .authorized ? .green : .secondary)
                 }
+                .listRowInsets(compactInsets)
+                .listRowBackground(PrecisionTheme.cardSurface)
 
                 if alertScheduler.alarmKitStatus == .notDetermined {
                     Button("settings.alarmkit.request") {
@@ -147,6 +179,8 @@ struct SettingsView: View {
                             await alertScheduler.requestAlarmKitPermission()
                         }
                     }
+                    .listRowInsets(compactInsets)
+                    .listRowBackground(PrecisionTheme.cardSurface)
                 }
             }
 
@@ -156,6 +190,8 @@ struct SettingsView: View {
                 Text(notificationStatusKey)
                     .foregroundStyle(alertScheduler.notificationStatus == .authorized ? .green : .secondary)
             }
+            .listRowInsets(compactInsets)
+            .listRowBackground(PrecisionTheme.cardSurface)
 
             if alertScheduler.notificationStatus == .notDetermined {
                 Button("settings.notifications.request") {
@@ -163,6 +199,8 @@ struct SettingsView: View {
                         await alertScheduler.requestNotificationPermission()
                     }
                 }
+                .listRowInsets(compactInsets)
+                .listRowBackground(PrecisionTheme.cardSurface)
             }
 
             Button {
@@ -172,15 +210,23 @@ struct SettingsView: View {
             } label: {
                 Label("settings.open_system_settings", systemImage: "arrow.up.forward.app")
             }
+            .listRowInsets(compactInsets)
+            .listRowBackground(PrecisionTheme.cardSurface)
+        } header: {
+            Text("settings.section.alerts")
+                .precisionSectionLabel()
+        } footer: {
+            Text("settings.alerts.footer")
         }
     }
 
     private var proUnlockSection: some View {
-        Section(header: Text("pro.section.title")) {
+        Section {
             if storeKitManager.isProUnlocked {
                 Label("pro.unlocked.badge", systemImage: "checkmark.seal.fill")
                     .foregroundStyle(.green)
                     .font(.headline)
+                    .listRowBackground(PrecisionTheme.cardSurface)
                     .accessibilityIdentifier("settings.pro.unlocked.badge")
             } else {
                 VStack(alignment: .leading, spacing: 10) {
@@ -218,6 +264,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.pro.purchase.button")
                 }
                 .padding(.vertical, 4)
+                .listRowBackground(PrecisionTheme.cardSurface)
             }
 
             Button("pro.restore_button") {
@@ -226,13 +273,18 @@ struct SettingsView: View {
                 }
             }
             .disabled(storeKitManager.isPurchasing)
+            .listRowBackground(PrecisionTheme.cardSurface)
             .accessibilityIdentifier("settings.pro.restore.button")
 
             if let messageKey = storeKitManager.statusMessageKey {
                 Text(LocalizedStringKey(messageKey))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .listRowBackground(PrecisionTheme.cardSurface)
             }
+        } header: {
+            Text("pro.section.title")
+                .precisionSectionLabel()
         }
     }
 
@@ -250,6 +302,7 @@ struct SettingsView: View {
         case .authorized: return "permission.allowed"
         case .denied: return "permission.denied"
         case .notDetermined: return "permission.not_set"
+        case .unavailable: return "permission.unavailable"
         }
     }
 }
@@ -270,60 +323,57 @@ struct ProPaywallSheet: View {
             GeometryReader { proxy in
                 ScrollView {
                     VStack(spacing: 22) {
-                        VisualDiscView(progress: 0.72, style: activeStyle)
-                            .frame(maxWidth: 150, maxHeight: 150)
-                            .padding(.top, 12)
+                        VisualDiscView(progress: 0.78, style: activeStyle, showNumerals: false)
+                            .frame(maxWidth: 168, maxHeight: 168)
+                            .padding(.top, 8)
+                            .accessibilityHidden(true)
 
                         VStack(spacing: 10) {
                             Text("pro.section.title")
                                 .font(.title.weight(.bold))
+                                .foregroundStyle(PrecisionTheme.primaryInk)
                             Text("pro.headline")
                                 .font(.headline)
                                 .foregroundStyle(activeStyle.accentColor)
                                 .multilineTextAlignment(.center)
                             Text("pro.description")
                                 .font(.body)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(PrecisionTheme.mutedInk)
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 8)
                         }
 
                         VStack(spacing: 12) {
-                            if storeKitManager.isProUnlocked {
-                                Label("pro.unlocked.badge", systemImage: "checkmark.seal.fill")
-                                    .foregroundStyle(.green)
-                                    .font(.headline)
-                                    .padding(.vertical, 8)
-                                    .accessibilityIdentifier("pro.unlocked.badge")
-                            } else {
-                                Button {
-                                    Task {
-                                        await storeKitManager.purchasePro()
+                            Button {
+                                Task {
+                                    await storeKitManager.purchasePro()
+                                    if storeKitManager.isProUnlocked {
+                                        dismiss()
                                     }
-                                } label: {
-                                    HStack {
-                                        Spacer()
-                                        if storeKitManager.isPurchasing {
-                                            ProgressView()
-                                        } else if let price = storeKitManager.displayPrice {
-                                            Text(String(format: String(localized: "pro.unlock_with_price_format"), price))
-                                                .font(.headline)
-                                        } else {
-                                            Text("pro.unlock_button")
-                                                .font(.headline)
-                                        }
-                                        Spacer()
-                                    }
-                                    .padding(.vertical, 14)
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .disabled(storeKitManager.isPurchasing)
-                                .accessibilityIdentifier("pro.purchase.button")
+                            } label: {
+                                HStack {
+                                    Spacer()
+                                    if storeKitManager.isPurchasing {
+                                        ProgressView()
+                                    } else if let price = storeKitManager.displayPrice {
+                                        Text(String(format: String(localized: "pro.unlock_with_price_format"), price))
+                                            .font(.headline)
+                                    } else {
+                                        Text("pro.unlock_button")
+                                            .font(.headline)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(.vertical, 14)
                             }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(storeKitManager.isPurchasing)
+                            .accessibilityIdentifier("pro.purchase.button")
 
                             Text("pro.family_sharing_note")
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(PrecisionTheme.mutedInk)
 
                             Button("pro.restore_button") {
                                 Task {
@@ -338,11 +388,11 @@ struct ProPaywallSheet: View {
                             if let messageKey = storeKitManager.statusMessageKey {
                                 Text(LocalizedStringKey(messageKey))
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(PrecisionTheme.mutedInk)
                             }
                         }
                         .padding(18)
-                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                        .precisionCard(cornerRadius: 18)
                     }
                     .frame(maxWidth: horizontalSizeClass == .regular ? 520 : .infinity)
                     .padding(.horizontal, 20)
@@ -354,6 +404,7 @@ struct ProPaywallSheet: View {
                     )
                 }
             }
+            .background(PrecisionTheme.background.ignoresSafeArea())
             .accessibilityIdentifier("pro.paywall.sheet")
             .navigationTitle(Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
