@@ -302,7 +302,6 @@ struct SettingsView: View {
         case .authorized: return "permission.allowed"
         case .denied: return "permission.denied"
         case .notDetermined: return "permission.not_set"
-        case .unavailable: return "permission.unavailable"
         }
     }
 }

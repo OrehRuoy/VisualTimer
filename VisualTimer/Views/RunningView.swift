@@ -106,9 +106,10 @@ struct RunningView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .precisionCard(cornerRadius: 12)
                 .padding(.horizontal, 20)
+                .accessibilityIdentifier("running.alert_banner")
             }
 
-            if timerStore.liveActivityCapNoticeVisible {
+            if timerStore.liveActivityCappedOverEightHours {
                 HStack(spacing: 8) {
                     Image(systemName: "clock.badge.exclamationmark")
                         .foregroundStyle(activeStyle.accentColor)
