@@ -120,7 +120,28 @@ while IFS='|' read -r SLUG UDID NAME OS_VER; do
     run_timeout 15 xcrun simctl status_bar "$UDID" override       --time "9:41"       --batteryState charged       --batteryLevel 100       --wifiBars 3       --cellularBars 4 >/dev/null 2>&1 || true
 
     log "Running VisualTimerUITests on $SLUG ($LOC) with VisualTimer.storekit..."
-    TEST_RUNNER_SCREENSHOT_LOCALE="$LOC" xcodebuild test       -project "$PROJECT_PATH"       -scheme VisualTimerScreenshots       -destination "platform=iOS Simulator,id=$UDID"       -derivedDataPath build/ScreenshotDerivedData       -resultBundlePath "$XCRESULT"       -only-testing:VisualTimerUITests/ScreenshotUITests/testCaptureScreenshots       CODE_SIGNING_ALLOWED=NO
+    # Retry only when Xcode temporarily cannot find the selected Simulator.
+    # Compilation errors and actual test failures still fail immediately.
+    XCODE_LOG="build/xcresults/$SLUG-$LOC-xcodebuild.log"
+    for ATTEMPT in 1 2 3; do
+      set +e
+      TEST_RUNNER_SCREENSHOT_LOCALE="$LOC" xcodebuild test       -project "$PROJECT_PATH"       -scheme VisualTimerScreenshots       -destination "platform=iOS Simulator,id=$UDID"       -derivedDataPath build/ScreenshotDerivedData       -resultBundlePath "$XCRESULT"       -only-testing:VisualTimerUITests/ScreenshotUITests/testCaptureScreenshots       CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$XCODE_LOG"
+      TEST_STATUS=$?
+      set -e
+      if [ "$TEST_STATUS" -eq 0 ]; then
+        break
+      fi
+      if [ "$ATTEMPT" -eq 3 ] || ! grep -q "Unable to find a device matching the provided destination specifier" "$XCODE_LOG"; then
+        exit "$TEST_STATUS"
+      fi
+      log "Simulator $NAME was unavailable; recovering and retrying screenshot capture..."
+      sleep $((ATTEMPT * 10))
+      run_timeout 30 xcrun simctl list devices available || true
+      run_timeout 60 xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
+      run_timeout 120 xcrun simctl bootstatus "$UDID" || true
+      run_timeout 15 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
+      rm -rf "$XCRESULT"
+    done
 
     log "Exporting attachments from $XCRESULT..."
     xcrun xcresulttool export attachments --path "$XCRESULT" --output-path "$EXPORT_DIR"
