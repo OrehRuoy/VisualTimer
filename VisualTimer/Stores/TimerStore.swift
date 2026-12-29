@@ -24,6 +24,7 @@ public final class TimerStore: ObservableObject {
     public let storeKitManager: StoreKitManager
     public let alertScheduler: AlertScheduler
     private let liveActivityController: LiveActivityController
+    private let reviewPrompter: ReviewPrompter?
 
     private var completionTask: Task<Void, Never>?
     private var audioPlayer: AVAudioPlayer?
@@ -32,12 +33,26 @@ public final class TimerStore: ObservableObject {
         settingsStore: SettingsStore,
         storeKitManager: StoreKitManager,
         alertScheduler: AlertScheduler,
-        liveActivityController: LiveActivityController? = nil
+        liveActivityController: LiveActivityController? = nil,
+        reviewPrompter: ReviewPrompter? = nil
     ) {
         self.settingsStore = settingsStore
         self.storeKitManager = storeKitManager
         self.alertScheduler = alertScheduler
         self.liveActivityController = liveActivityController ?? LiveActivityController()
+        self.reviewPrompter = reviewPrompter
+    }
+
+    func beginReviewSessionOnLaunch() {
+        reviewPrompter?.recordLaunch()
+    }
+
+    func reviewSessionDidEnterBackground() {
+        reviewPrompter?.didEnterBackground()
+    }
+
+    func retryPendingReview() {
+        reviewPrompter?.attemptPendingReview()
     }
 
     public var isSessionActive: Bool {
@@ -58,6 +73,7 @@ public final class TimerStore: ObservableObject {
     }
 
     public func start(duration: TimeInterval, label: String) {
+        reviewPrompter?.cancelPendingReview()
         let clamped = TimerMath.clampDuration(duration)
         let now = Date()
         let targetEnd = now.addingTimeInterval(clamped)
@@ -168,6 +184,7 @@ public final class TimerStore: ObservableObject {
     }
 
     public func stop() {
+        reviewPrompter?.cancelPendingReview()
         completionTask?.cancel()
         stopAudio()
         phase = .idle
@@ -210,12 +227,17 @@ public final class TimerStore: ObservableObject {
         Task {
             await alertScheduler.refreshAuthorizationStatuses()
         }
-        guard phase == .running else { return }
-        let remaining = TimerMath.remainingTime(endDate: endDate)
-        if remaining <= 0 {
-            finishTimer(playInAppAlert: false)
-        } else {
-            scheduleCompletionWatcher(for: remaining)
+        reviewPrompter?.beginForegroundSessionIfNeeded()
+        if phase == .running {
+            let remaining = TimerMath.remainingTime(endDate: endDate)
+            if remaining <= 0 {
+                finishTimer(playInAppAlert: false)
+            } else {
+                scheduleCompletionWatcher(for: remaining)
+            }
+        }
+        if phase == .finished {
+            reviewPrompter?.attemptPendingReview()
         }
     }
 
@@ -252,6 +274,7 @@ public final class TimerStore: ObservableObject {
     }
 
     private func finishTimer(playInAppAlert: Bool) {
+        let wasRunning = phase == .running
         completionTask?.cancel()
         phase = .finished
         remainingWhenPaused = 0
@@ -270,6 +293,12 @@ public final class TimerStore: ObservableObject {
 
         Task {
             await liveActivityController.end()
+        }
+
+        if wasRunning {
+            reviewPrompter?.timerDidFinish(isFinished: { [weak self] in
+                self?.phase == .finished
+            })
         }
     }
 

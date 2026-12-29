@@ -21,6 +21,7 @@ struct SettingsView: View {
                 preferencesSection
                 permissionsSection
                 proUnlockSection
+                rateSection
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
@@ -285,6 +286,26 @@ struct SettingsView: View {
         } header: {
             Text("pro.section.title")
                 .precisionSectionLabel()
+        }
+    }
+
+    private var rateSection: some View {
+        Section {
+            Link(destination: URL(string: "https://apps.apple.com/app/id6851462828?action=write-review")!) {
+                HStack(spacing: 12) {
+                    Image(systemName: "star")
+                        .foregroundStyle(PrecisionTheme.mutedInk)
+                    Text("settings.rate_app")
+                        .foregroundStyle(PrecisionTheme.primaryInk)
+                    Spacer()
+                    Image(systemName: "arrow.up.forward.app")
+                        .foregroundStyle(PrecisionTheme.mutedInk)
+                        .accessibilityHidden(true)
+                }
+            }
+            .listRowInsets(compactInsets)
+            .listRowBackground(PrecisionTheme.cardSurface)
+            .accessibilityIdentifier("settings.rate_app.button")
         }
     }
 

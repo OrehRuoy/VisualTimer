@@ -31,17 +31,26 @@ struct VisualTimerApp: App {
             ] {
                 defaults.removeObject(forKey: key)
             }
+            ReviewPromptEligibility().reset()
         }
         #endif
 
         let settings = SettingsStore()
         let storeKit = StoreKitManager()
         let alerts = AlertScheduler()
+        var reviewPrompter: ReviewPrompter? = ReviewPrompter(eligibility: ReviewPromptEligibility())
+        #if DEBUG
+        if args.contains("--disable-review-prompts") || args.contains("--screenshot-screen") {
+            reviewPrompter = nil
+        }
+        #endif
         let timer = TimerStore(
             settingsStore: settings,
             storeKitManager: storeKit,
-            alertScheduler: alerts
+            alertScheduler: alerts,
+            reviewPrompter: reviewPrompter
         )
+        timer.beginReviewSessionOnLaunch()
 
         var openSettingsOnLaunch = false
         #if DEBUG
@@ -155,7 +164,9 @@ struct VisualTimerApp: App {
                 #endif
             }
             .tint(settingsStore.resolvedStyle(isProUnlocked: storeKitManager.isProUnlocked).accentColor)
-            .sheet(isPresented: $showingSettings) {
+            .sheet(isPresented: $showingSettings, onDismiss: {
+                timerStore.retryPendingReview()
+            }) {
                 SettingsView(
                     settingsStore: settingsStore,
                     storeKitManager: storeKitManager,
@@ -163,7 +174,9 @@ struct VisualTimerApp: App {
                     timerStore: timerStore
                 )
             }
-            .sheet(isPresented: $showingPaywall) {
+            .sheet(isPresented: $showingPaywall, onDismiss: {
+                timerStore.retryPendingReview()
+            }) {
                 ProPaywallSheet(
                     settingsStore: settingsStore,
                     storeKitManager: storeKitManager
@@ -172,6 +185,8 @@ struct VisualTimerApp: App {
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     timerStore.handleSceneDidBecomeActive()
+                } else if newPhase == .background {
+                    timerStore.reviewSessionDidEnterBackground()
                 }
             }
         }

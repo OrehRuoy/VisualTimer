@@ -31,7 +31,7 @@ final class FunctionalUITests: XCTestCase {
 
     private func launchApp(resetState: Bool) -> XCUIApplication {
         let app = XCUIApplication()
-        var args = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        var args = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "--disable-review-prompts"]
         if resetState {
             args.append("--reset-state")
         }
